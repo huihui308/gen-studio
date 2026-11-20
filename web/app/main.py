@@ -40,6 +40,7 @@ from .auth import (
 )
 from .catalog import CATALOG, MODEL_ORDER
 from .config import APP_NAME, APP_SUBTITLE, SESSION_COOKIE, Settings
+from .overview import ownership_state
 from .generation import (
     ASPECT_RATIO,
     DEFAULT_DURATION,
@@ -283,24 +284,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             spec = CATALOG[model_id]
             detection = manager.detect(model_id)
             state = manager.state(model_id)
-            # The control page reports ownership (who runs the process); the
-            # status page owns detailed health and uptime.
-            if detection.managed:
-                if detection.unit_name:
-                    label, tone = "运行中（systemd 单元）", "success"
-                else:
-                    label, tone = "运行中（本系统）", "success"
-            elif detection.unmanaged:
-                if detection.marker_match and not detection.port_open:
-                    label, tone = "启动中（外部进程）", "warning"
-                elif detection.marker_match:
-                    label, tone = "运行中（外部进程）", "warning"
-                else:
-                    label, tone = "端口冲突", "danger"
-            elif state.last_status == "failed":
-                label, tone = "已停止（上次启动失败）", "danger"
-            else:
-                label, tone = "已停止", "neutral"
+            # Ownership vocabulary is shared with the device overview so the
+            # two pages never disagree about "running" vs "starting".
+            label, tone = ownership_state(detection, state)
 
             # 互斥强约束：另一个模型在运行时禁用本模型的启动按钮（后端 start()
             # 也会拒绝，这里只是让用户在点击前就看到原因）。

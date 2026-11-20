@@ -334,7 +334,7 @@ def test_start_passes_selected_gpu_and_stop_kills_it(make_app, settings):
     assert detection.managed is True
     assert detection.pid == state.pid
 
-    assert "运行中（本系统）" in client.get("/control").text
+    assert "启动中（本系统）" in client.get("/control").text
 
     pid = state.pid
     response = client.post(

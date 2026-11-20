@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.manager import Detection
-from conftest import FakeProbe, login
+from conftest import FakeProbe, Gpu, login
 
 
 def fake_detection(model_id="qwen-image2.0", *, port_open=True, managed=True,
@@ -137,3 +137,23 @@ def test_overview_marks_unavailable_gpu(make_app):
     page = client.get("/overview")
     assert page.status_code == 200
     assert "不可用" in page.text
+
+
+def test_overview_renders_dash_for_partial_gpu_metrics(make_app):
+    probe = FakeProbe((
+        Gpu(0, "GPU-aaaa", "NVIDIA GeForce RTX 3080 Ti", 12288, 1024, 11264, None, None),
+    ))
+    app = make_app(probe)
+    client = TestClient(app)
+    login(client)
+    page = client.get("/overview")
+    assert page.status_code == 200
+    assert "None" not in page.text
+
+
+def test_overview_keeps_internal_terms_off_the_page(client):
+    login(client)
+    page = client.get("/overview")
+    assert page.status_code == 200
+    assert "/proc" not in page.text
+    assert "nvidia-smi" not in page.text

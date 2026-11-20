@@ -2269,6 +2269,13 @@ body.lightbox-open {
 
 
 /* ------------------------------------------------- responsive (console) */
+@media (max-width: 900px) {
+  .topbar-inner { gap: 18px; }
+  .nav { flex: 1 1 auto; min-width: 0; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-sep { display: none; }
+}
+
 @media (max-width: 1024px) {
   .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .model-grid { grid-template-columns: 1fr; }
@@ -2279,8 +2286,6 @@ body.lightbox-open {
   .grid-cards { grid-template-columns: 1fr; }
   .grid-cards > * { min-width: 0; }
   .page { padding-left: 16px; padding-right: 16px; }
-  .nav { overflow-x: auto; flex-wrap: nowrap; }
-  .nav-sep { display: none; }
   .gpu-table, .disk-table { min-width: 560px; }
   .status-overview, .table-card { overflow-x: auto; }
 }

@@ -280,9 +280,10 @@ class StatusCollector:
         Deliberately skips the per-model HTTP health probe and log reads: the
         overview answers "what is this machine doing" with process ownership
         and port state, not backend readiness. Results are cached for
-        ``OVERVIEW_TTL_S`` so the 5 s poll does not re-run detection for both
-        models (and so a concurrent start holding the manager lock does not
-        stall the page).
+        ``OVERVIEW_TTL_S`` so the 5 s poll and page switches reuse one
+        detection pass for both models. A cache miss still runs detection,
+        which takes the manager lock, so it can wait for an in-flight
+        start/stop; the overview only avoids paying that cost on every poll.
         """
 
         with self._overview_lock:

@@ -13,7 +13,7 @@
   <div class="kpi">
     <span class="kpi-label">GPU 平均利用率</span>
     <span class="kpi-value">{% if kpi.gpu_util.available %}{{ kpi.gpu_util.percent }}%{% else %}不可用{% endif %}</span>
-    <span class="kpi-sub">{{ '全部显卡的平均值' if kpi.gpu_util.available else 'nvidia-smi 数据不可用' }}</span>
+    <span class="kpi-sub">{{ '全部显卡的平均值' if kpi.gpu_util.available else '显卡数据不可用' }}</span>
   </div>
   <div class="kpi">
     <span class="kpi-label">内存使用率</span>
@@ -34,7 +34,7 @@
 <section class="card" aria-labelledby="overview-gauges-title">
   <div class="section-head">
     <h2 class="section-title" id="overview-gauges-title">设备仪表</h2>
-    <p class="section-meta">CPU / 内存来自 <code>/proc</code>，显存与利用率来自 <code>nvidia-smi</code> · 每 5 秒刷新</p>
+    <p class="section-meta">CPU / 内存 / 显卡实时采样 · 每 5 秒刷新</p>
   </div>
   <div class="gauge-grid">
     {{ gauge(
@@ -65,7 +65,7 @@
         gpu.util_tone or 'ok',
         (gpu.utilization_pct | string ~ '%') if gpu.utilization_pct is not none else '—',
         (gpu.name ~ ' · 显存 ' ~ gpu.memory_used_mb ~ ' / ' ~ gpu.memory_total_mb ~ ' MiB · '
-         ~ gpu.temperature_c ~ '°C') if gpu.memory_used_mb is not none and gpu.temperature_c is not none
+         ~ gpu.temperature_c ~ '°C') if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none and gpu.temperature_c is not none
           else (gpu.name or 'GPU ' ~ gpu.index),
         bar_pct=gpu.vram_percent, bar_tone=gpu.vram_tone or 'ok'
     ) }}
@@ -97,17 +97,17 @@
       <tr>
         <td class="mono">GPU {{ gpu.index }}</td>
         <td>{{ gpu.name }}</td>
-        <td class="mono num">{{ gpu.memory_used_mb }} / {{ gpu.memory_total_mb }} MiB</td>
-        <td class="mono num">{{ gpu.memory_free_mb }} MiB</td>
-        <td class="mono num">{{ gpu.utilization_pct }} %</td>
-        <td class="mono num">{{ gpu.temperature_c }} °C</td>
+        <td class="mono num">{% if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none %}{{ gpu.memory_used_mb }} / {{ gpu.memory_total_mb }} MiB{% else %}—{% endif %}</td>
+        <td class="mono num">{% if gpu.memory_free_mb is not none %}{{ gpu.memory_free_mb }} MiB{% else %}—{% endif %}</td>
+        <td class="mono num">{% if gpu.utilization_pct is not none %}{{ gpu.utilization_pct }} %{% else %}—{% endif %}</td>
+        <td class="mono num">{% if gpu.temperature_c is not none %}{{ gpu.temperature_c }} °C{% else %}—{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   {% else %}
   <div class="alert alert-warn" role="alert">
-    <strong>显卡信息不可用：</strong>{{ payload.gpus.error or 'nvidia-smi 未返回数据' }}。因此显卡相关指标无法展示。
+    <strong>显卡信息不可用：</strong>{{ payload.gpus.error or '显卡驱动未返回数据' }}。因此显卡相关指标无法展示。
   </div>
   {% endif %}
 </section>

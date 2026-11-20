@@ -145,6 +145,10 @@
         cache: "no-store"
       })
       .then(function (response) {
+        if (response.redirected && /\/login(\?|$)/.test(response.url)) {
+          window.location.assign("/login?next=%2Fstatus");
+          throw new Error("unauthenticated");
+        }
         if (response.status === 401) {
           window.location.assign("/login?next=%2Fstatus");
           throw new Error("unauthenticated");

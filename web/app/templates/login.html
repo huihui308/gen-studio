@@ -13,14 +13,14 @@
     <section class="login-aside">
       <div class="login-aside-inner">
         <div class="login-brand">
-          <span class="brand-mark brand-mark-lg" aria-hidden="true">GS</span>
+          <span class="brand-mark brand-mark-lg" aria-hidden="true">DC</span>
           <span class="brand-text">
             <span class="brand-name">{{ app_name }}</span>
             <span class="brand-sub">{{ app_subtitle }}</span>
           </span>
         </div>
-        <h1 class="login-headline">本机生成模型的<br>统一控制台</h1>
-        <p class="login-copy">面向 MiniMax H3 与 Qwen-Image 的运维界面：显式选择显卡后启动或停止模型，并在同一处核对真实运行状态。</p>
+        <h1 class="login-headline">这台设备的<br>统一控制台</h1>
+        <p class="login-copy">集中管理本机 AI 模型的启动、停止、生成与运行状态，所有指标取自真实进程与系统接口。</p>
         <ul class="login-points">
           <li>启动前必须选择显卡，避免静默占用默认设备</li>
           <li>区分本系统进程与外部进程，停止前校验归属</li>
@@ -38,7 +38,7 @@
       <div class="login-card">
         <p class="eyebrow">身份验证</p>
         <h2 class="login-title">登录控制台</h2>
-        <p class="login-lede">使用管理员账号继续。未登录状态下无法访问模型控制与运行状态页面。</p>
+        <p class="login-lede">使用管理员账号继续。未登录状态下无法访问设备总览、模型控制与运行状态页面。</p>
 
         {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
 

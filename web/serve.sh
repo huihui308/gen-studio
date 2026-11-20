@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gen Studio — 本机 Web 控制台启动脚本
+# 设备控制台 — 本机 Web 控制台启动脚本
 #
 #   默认访问: http://127.0.0.1:8090
 #   绑定地址: 优先 GEN_STUDIO_HOST，其次 data/settings.json 的 bind_host
@@ -56,7 +56,7 @@ export GEN_STUDIO_PORT="$PORT"
 mkdir -p "$GEN_STUDIO_DATA_DIR/logs"
 umask 077
 
-echo "Gen Studio 控制台: http://${HOST}:${PORT}"
+echo "设备控制台: http://${HOST}:${PORT}"
 echo "数据目录: ${GEN_STUDIO_DATA_DIR}"
 if [[ "$HOST" == "0.0.0.0" ]]; then
   echo "绑定所有网卡：局域网内可通过本机 IP:${PORT} 访问（注意防火墙放行）。"

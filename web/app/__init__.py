@@ -1,3 +1,3 @@
-"""Gen Studio web console (login, password, model control, run status)."""
+"""Device Console web app (login, device overview, model control, generation)."""
 
 __version__ = "0.1.0"

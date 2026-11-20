@@ -1,4 +1,4 @@
-"""Runtime configuration for the Gen Studio web console.
+"""Runtime configuration for the Device Console web app.
 
 Everything is resolved from environment variables with repo-relative
 defaults, so the app can be run from a checkout without extra setup and
@@ -11,8 +11,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-APP_NAME = "Gen Studio"
-APP_SUBTITLE = "生成模型控制台"
+APP_NAME = "设备控制台"
+APP_SUBTITLE = "本机 AI 模型运行平台"
 
 #: Name of the session cookie. Kept simple and HttpOnly.
 SESSION_COOKIE = "gen_studio_session"

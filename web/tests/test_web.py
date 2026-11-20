@@ -882,3 +882,13 @@ def test_status_page_uses_model_tabs(client):
     assert page.text.count('role="tabpanel"') == 2
     assert page.text.count(" data-model-panel=") == 2
     assert page.text.count(" hidden") == 1
+
+
+# ---------------------------------------------------------------- branding
+def test_device_console_branding(client):
+    login(client)
+    page = client.get("/control")
+    assert "设备控制台" in page.text
+    assert "本机 AI 模型运行平台" in page.text
+    assert "Gen Studio" not in page.text
+    assert '<span class="brand-mark" aria-hidden="true">DC</span>' in page.text

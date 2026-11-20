@@ -219,6 +219,16 @@ web/
 - `ImageClient` 新增可选 `api_key_provider`（接 `store.first_enabled_key`）：`GEN_STUDIO_IMAGE_API_BASE` 指向局域网地址时，控制台代理会自动带 `Authorization: Bearer`；默认回环路径下行为与之前完全一致。
 - 服务侧对应行为见 `qwen-image/API.md` 第 2 节（鉴权）与第 7 节（OpenAI 兼容端点）：文件存在即开、回环豁免、Bearer / X-API-Key / `?api_key=` 三种传法、每请求 stat 重读（控制台建 key 免重启）。
 
+### DSH Web 状态与升级（2026-11-19）
+
+- 页面 `/dsh`（nav「DSH Web」）：原有 systemd 状态、启动令牌、访问地址、启动/重启/停止之外，新增「版本升级」卡片，展示当前安装版本与 npm `latest`，并提供「检查更新」和「升级 DSH」按钮。
+- 版本读取只认 npm 全局安装目录里的 `@deepseek-ai/dsh/package.json`（默认 `~/.npm-global/lib/node_modules/...`，也支持从 `dsh` 可执行文件反查）；`app/dshupgrade.py` 是唯一实现，版本比较与版本号白名单都在服务端。
+- 升级走后台线程（`UpgradeManager`，同一时间只允许一个任务），前端每 1.2 秒轮询 `/api/dsh/upgrade/state` 显示 npm 输出；命令固定为 `npm install -g @deepseek-ai/dsh@<version> --no-fund --no-audit`，参数以数组传给 `subprocess`，不经 shell。
+- 真实安装前先 `--dry-run` 预检，把 npm 11.11+ 提示的 `--allow-scripts=<名单>` 带进第二次安装，否则 node-pty 等原生依赖不会构建；版本号非法、重复任务、CSRF 缺失都会在服务端拒绝。
+- 升级不会重启 DSH，页面提示用原有「重启」按钮加载新版本。
+- 接口：`GET /api/dsh/version`（当前 + npm 最新）、`GET /api/dsh/upgrade/state`（任务状态与日志）、`POST /api/dsh/upgrade`（表单 `version` + `csrf_token`），全部要求登录。
+- 环境变量：`GEN_STUDIO_NPM` 指定 npm 可执行文件；`GEN_STUDIO_DSH_PACKAGE_JSON` 指定版本来源（测试用）。
+
 ### 运行状态（诚实呈现）
 
 - 每个字段为 `{label, value, available, source, note}`；`available=false` 时
@@ -303,7 +313,7 @@ web/
 ```bash
 cd web
 uv pip install -r requirements-dev.txt
-.venv/bin/python -m pytest        # 179 项，约 65 秒
+.venv/bin/python -m pytest        # 198 项，约 70 秒
 ```
 
 测试使用临时仓库 + 假启动脚本 + 假 `nvidia-smi`，不会触碰真实模型进程或
@@ -324,7 +334,10 @@ H3 真实 API 字段映射、Qwen 队列读取、状态片段鉴权、商务风�
 statvfs 失败保留其余行、使用率向上取整与 df 对齐。生成相关覆盖：页面默认 480/10、空提示词与非法参数、
 CSRF、未登录 401、异步任务成功/失败、视频端点、提示词回显与 502 提交失败。
 独立 unit 覆盖：启动时注入 unit/GPU/访问地址、控制台新实例识别已在运行的 unit
-而不重复启动、启动失败落状态、停止通过 systemd 单元完成。
+而不重复启动、启动失败落状态、停止通过 systemd 单元完成。DSH 升级覆盖：版本号
+比较与白名单（拒绝命令形态）、npm dist-tags 解析、dry-run 预检后带
+`--allow-scripts` 名单、重复任务与非法版本拒绝、页面升级卡片、接口未登录 401、
+CSRF 拒绝、启动后台任务。
 
 ## 手动验收清单
 

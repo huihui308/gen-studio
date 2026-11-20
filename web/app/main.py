@@ -70,6 +70,8 @@ from .gpu import GpuProbe
 from .manager import ControlError, ModelManager
 from .modelaccess import ModelAccessError, ModelAccessStore
 from .status import StatusCollector
+from . import dshweb
+from . import dshupgrade
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -832,6 +834,63 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def api_status(request: Request):
         require_user(request)
         return JSONResponse(collector.collect())
+
+    @app.get("/dsh", response_class=HTMLResponse)
+    async def dsh_page(request: Request):
+        session = require_user(request)
+        payload = dshweb.collect(_lan_ip())
+        payload["version"] = dshupgrade.installed_version()
+        response = render(request, "dsh.html", session=session, active="dsh", payload=payload)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/dsh/version")
+    async def api_dsh_version(request: Request):
+        require_user(request)
+        info = await run_in_threadpool(dshupgrade.check_latest)
+        current = dshupgrade.installed_version()
+        latest = info.get("latest")
+        available = bool(current and latest and dshupgrade.compare_versions(latest, current) > 0)
+        return JSONResponse({
+            "current": current,
+            "latest": latest,
+            "error": info.get("error"),
+            "updateAvailable": available,
+        })
+
+    @app.get("/api/dsh/upgrade/state")
+    async def api_dsh_upgrade_state(request: Request):
+        require_user(request)
+        return JSONResponse(dshupgrade.manager.snapshot())
+
+    @app.post("/api/dsh/upgrade")
+    async def api_dsh_upgrade(
+        request: Request,
+        version: str = Form(""),
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return JSONResponse({"detail": "会话校验失败，请刷新页面后重试"}, status_code=400)
+        try:
+            state = dshupgrade.manager.start(version)
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        except RuntimeError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=409)
+        return JSONResponse(state)
+
+    @app.post("/dsh/action")
+    async def dsh_action(request: Request, action: str = Form(""), csrf_token: str = Form("")):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/dsh", error="会话校验失败，请刷新页面后重试")
+        try:
+            dshweb.control(action)
+        except (ValueError, RuntimeError) as exc:
+            return _redirect("/dsh", error=str(exc))
+        labels = {"start": "已启动", "stop": "已停止", "restart": "已重启"}
+        return _redirect("/dsh", notice=labels.get(action, "操作完成"))
 
     @app.get("/password", response_class=HTMLResponse)
     async def password_page(request: Request):

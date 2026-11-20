@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}DSH Web{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">服务入口</p>
+    <h1>DSH Web</h1>
+    <p class="lede">systemd 用户服务 <code>dsh-web.service</code> 的状态、启动令牌与访问地址。令牌每个进程重新生成，只在服务启动时打印一次；已登录的浏览器持 30 天 cookie，不受重启影响。</p>
+  </div>
+  <div class="head-meta">
+    <span class="live-dot" aria-hidden="true"></span>
+    <span>状态来自 systemctl 与 journald</span>
+  </div>
+</section>
+
+{% if not payload.installed %}
+<div class="alert alert-error" role="alert">
+  未找到 <code>dsh-web.service</code>。先安装 <code>~/.config/systemd/user/dsh-web.service</code>，再执行 <code>systemctl --user daemon-reload</code>。
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <h2>服务状态</h2>
+    {% if payload.active %}
+    <span class="chip">运行中 · {{ payload.sub }}</span>
+    {% else %}
+    <span class="chip chip-key">未运行 · {{ payload.sub }}</span>
+    {% endif %}
+  </div>
+  <dl class="facts-row">
+    <div><dt>PID</dt><dd>{{ payload.pid or '—' }}</dd></div>
+    <div><dt>内存</dt><dd>{{ payload.memory or '—' }}</dd></div>
+    <div><dt>重启次数</dt><dd>{{ payload.restarts }}</dd></div>
+    <div><dt>端口 {{ payload.port }}</dt><dd>{{ '监听中' if payload.port_open else '未监听' }}</dd></div>
+    <div><dt>开机自启</dt><dd>{{ '已启用' if payload.enabled else '未启用' }}</dd></div>
+    <div><dt>启动时间</dt><dd>{{ payload.since or '—' }}</dd></div>
+  </dl>
+</div>
+
+<div class="card" id="dsh-upgrade">
+  <div class="card-head">
+    <h2>版本升级</h2>
+    <span class="chip" id="dsh-upgrade-chip">未检查</span>
+  </div>
+  <dl class="facts-row">
+    <div><dt>当前版本</dt><dd id="dsh-upgrade-current">{{ payload.version or '未知' }}</dd></div>
+    <div><dt>npm 最新版</dt><dd id="dsh-upgrade-latest">未检查</dd></div>
+  </dl>
+  <p class="fact-note">升级通过 <code>npm install -g @deepseek-ai/dsh@&lt;版本&gt;</code> 完成，不会中断当前 DSH 会话；升级完成后用下方「重启」加载新版本。</p>
+  <div class="upgrade-actions">
+    <input type="hidden" id="dsh-upgrade-csrf" value="{{ csrf_token }}">
+    <button class="btn btn-outline btn-sm" type="button" id="dsh-upgrade-check">检查更新</button>
+    <button class="btn btn-primary btn-sm" type="button" id="dsh-upgrade-start" disabled>升级 DSH</button>
+  </div>
+  <pre class="log" id="dsh-upgrade-log" hidden></pre>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>启动令牌</h2></div>
+  {% if payload.token %}
+  <p class="fact-note">仅在换新设备或清掉浏览器 cookie 时需要。重启服务令牌会变，已登录的浏览器不受影响。</p>
+  <div class="baseurl-row">
+    <code class="baseurl-value" id="dsh-token" data-token="{{ payload.token }}" data-masked="••••••••••••">••••••••••••</code>
+    <button class="btn btn-ghost btn-sm" type="button" id="dsh-token-toggle">显示</button>
+    <button class="btn btn-ghost btn-sm" type="button" id="dsh-token-copy">复制</button>
+  </div>
+  {% else %}
+  <p class="fact-note">日志里还没有令牌：服务未启动过，或日志已被清理。启动服务后刷新本页。</p>
+  {% endif %}
+</div>
+
+{% if payload.urls %}
+<div class="card">
+  <div class="card-head"><h2>访问地址</h2></div>
+  <div class="baseurl-list">
+    {% for item in payload.urls %}
+    <p class="fact-note">{{ item.label }}</p>
+    <div class="baseurl-row">
+      <a class="baseurl-value" href="{{ item.url }}" target="_blank" rel="noopener">{{ item.url }}</a>
+      <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ item.url }}">复制</button>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="fact-note">cookie 按地址绑定：<code>127.0.0.1</code> 与局域网 IP 各需要换一次令牌。</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>操作</h2></div>
+  <p class="fact-note">重启会断开当前打开的 DSH 页面（会话保存在磁盘，重连即恢复）。</p>
+  <form method="post" action="/dsh/action" class="card-actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-primary btn-sm" type="submit" name="action" value="start">启动</button>
+    <button class="btn btn-outline btn-sm" type="submit" name="action" value="restart">重启</button>
+    <button class="btn btn-danger-ghost btn-sm" type="submit" name="action" value="stop">停止</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/dsh.js?v=3"></script>{% endblock %}

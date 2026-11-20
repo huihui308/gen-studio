@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Reproducible deployment of open-source **image and video generation models** on a single workstation (2 × RTX 3080 Ti, 12 GB each, driver 580.196.07), plus a **web console** to operate them and a small **HTTP image service** that other services can call: environment build → weight download → serve → request → login-protected UI for starting/stopping models on a chosen GPU and watching their status.
+Reproducible deployment of open-source **image and video generation models** on a single workstation (2 × RTX 3080 Ti, 12 GB each, driver 580.196.07), plus a **device console** to operate them and a small **HTTP image service** that other services can call: environment build → weight download → serve → request → login-protected UI for device health, starting/stopping models on a chosen GPU, and watching their status.
 
 Only scripts and docs are committed. Conda envs, model weights, inference outputs and logs stay out of git (see `.gitignore`).
 
@@ -24,7 +24,7 @@ qwen-image/             Qwen-Image 2.1 Turbo, text to image (ComfyUI 0.42.0, int
   t2i.py                Submit one t2i workflow, poll, report wall time and peak VRAM
   gen_api.py            HTTP service for other services: prompt + up to 16 reference images (t2i / edit), port 30021
   serve_api.sh          start | stop | status for gen_api.py (detached, pid + log under logs/)
-web/                    Login-protected console: start/stop both models on an explicitly chosen GPU, live status
+web/                    Device console: overview dashboard, GPU-pinned model start/stop, live status
 stickman/               Content line: 30-second vertical shorts shot with the h3 pipeline
   kezhou-qiujian/       《刻舟求剑》 — three 10 s H3 clips hard-cut into one 30 s short, plus the exact prompts
 ```
@@ -208,15 +208,17 @@ All sizes fit; peak VRAM stays pinned at ~11.7/12 GiB because ComfyUI streams qu
 4. `cfg=1` means the negative prompt is ignored; you need the base model (40+ steps) for negative prompting.
 5. Peak VRAM leaves ~0.5 GiB of headroom: adding the prompt-enhancer model (6.7–9.5 GB) or tiling/upscaling on top will not fit in one pass.
 
-## web console
+## device console
 
-`web/` is a FastAPI + Jinja2 console (no frontend build step) bound to `127.0.0.1:8090` by default. Its original scope is five operational requirements; three pages were added later (H3 video, Qwen-Image pictures, API Keys):
+`web/` is the **device console** for this machine: a FastAPI + Jinja2 app (no frontend build step) bound to `127.0.0.1:8090` by default. Login lands on the device overview (`/overview`), which reads CPU, memory, both GPUs and physical disks alongside the two model units; the rest of the navigation is grouped as Overview / Control / Generate / System. Its original scope is five operational requirements; three pages were added later (H3 video, Qwen-Image pictures, API Keys):
+
+**Device overview (default landing page)** — `/overview` shows four KPI tiles (models running `n / 2`, average GPU utilisation, memory usage, fullest physical disk), the CPU/memory/per-GPU gauge cluster, a GPU table, and two read-only model cards that deep-link to `/control#model-<id>`. It polls `/overview/partial` every 5 seconds. Collection uses `manager.detect()` behind a 3-second TTL and performs no health probes or log reads, so the page stays light; "running" counts only models with a known owner and an open port. Expired sessions during polling redirect the whole page to login.
 
 1. **Login** — username/password only; default `admin / admin`, PBKDF2 hashes on disk, server-side sessions; every functional page redirects to `/login` when unauthenticated.
 2. **Password settings** — `/password` changes the password (current password + policy + CSRF) and revokes other sessions.
 3. **Model control** — start/stop **MiniMax H3** and **Qwen-Image-2.1-Turbo int8** (model id stays `qwen-image2.0`, relied on by units and routes); starting requires an explicit GPU selection and injects `CUDA_VISIBLE_DEVICES`; each model also has its own listen-address setting (`127.0.0.1` / `0.0.0.0`) injected as `GEN_STUDIO_MODEL_HOST` on the next start (default loopback); when `nvidia-smi` yields no GPUs the page says so and refuses to start rather than using a default.
 4. **Run status** — reads `/proc`, `nvidia-smi`, and each model's own HTTP API; unavailable metrics are labelled unavailable with a reason (e.g. SGLang exposes no queue endpoint). The top of the page shows an automotive gauge cluster (CPU, memory and one 270° gauge per GPU with needle, ticks and green/amber/red tiers), server-rendered as SVG and refreshed with the same 5-second partial poll. Below the GPU overview a disk table lists every physical mount (mount point, device, filesystem, used/total, available) with a tiered usage bar; the percentage matches `df` exactly (rounded up, not to nearest).
-5. **Business-style UI** — navy/gold console styling, white cards, status pills, responsive layout.
+5. **Business-style UI** — navy/gold console styling with a 1280px grid, white cards, right-aligned tabular figures, KPI tiles on the overview, status pills, and responsive breakpoints.
 6. **H3 video generation (later extension)** — `/generate` submits a text prompt to the local H3 `/v1/videos` API, polls the job, shows progress, then plays the downloaded MP4 and echoes the prompt and parameters. Defaults: 480 short edge, 10 seconds, fixed 16:9; duration is 4–15 seconds. Jobs live in console memory and there is no gallery or history list.
 7. **Image generation (later extension)** — `/image` takes an optional reference image (multipart upload, png/jpg/webp/gif ≤20 MB) plus a prompt, a resolution preset and an optional seed, and proxies the call server-side to the local Qwen-Image service (`GEN_STUDIO_IMAGE_API_BASE`, default `http://127.0.0.1:30021`); proxying keeps the browser same-origin and inside the CSP. The page shows elapsed time plus an indeterminate bar (the service exposes no progress endpoint), previews the returned base64 image, and downloads it under the service-provided filename; clicking the result opens a full-screen preview with mouse-wheel zoom (100–800%), drag-to-pan while zoomed, and one-click reset.
 8. **API Keys (later extension)** — `/apikeys` manages credentials for the Qwen-Image service: shows the OpenAI-compatible and native Base URLs with copy buttons, and mints/edits/resets/deletes/toggles `sk-` keys (masked in the table, full value only in `data-key`) with a description search and read-only call counters. The console is the sole writer of `web/data/api_keys.json` (0600, atomic swap); the image service reads it and enforces `Authorization: Bearer` on LAN calls (loopback exempt).

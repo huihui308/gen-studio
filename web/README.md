@@ -1,12 +1,16 @@
-# Gen Studio — 本机生成模型 Web 控制台
+# 设备控制台 — 本机 AI 模型运行平台
 
-`web/` 是 `deploy-models` 仓库的可视化控制台：登录后启动 / 停止 **MiniMax H3** 与
-**Qwen-Image-2.1-Turbo int8**（模型 id 仍为 `qwen-image2.0`，unit/路由依赖）两个生成模型，指定运行显卡，并在状态页核对真实运行情况；
-另提供 H3 视频生成页（提示词 → 视频，进度 + 播放）与图像生成页（参考图 + 提示词 → 生图 → 下载）。技术栈为
-FastAPI + Jinja2 服务端渲染 + 原生 CSS/JS，无前端构建步骤。控制台默认
+`web/` 是 `deploy-models` 仓库的**设备控制台**：登录后默认进入「设备总览」，一屏核对
+本机 CPU / 内存 / 双 GPU / 磁盘与两个模型的运行情况；从总览可进入**模型控制**页，
+启动 / 停止 **MiniMax H3** 与 **Qwen-Image-2.1-Turbo int8**（模型 id 仍为
+`qwen-image2.0`，unit/路由依赖），指定运行显卡，再在**运行状态**页深挖真实运行细节。
+控制台还提供 H3 视频生成页（提示词 → 视频，进度 + 播放）与图像生成页（参考图 +
+提示词 → 生图 → 下载）。技术栈为 FastAPI + Jinja2 服务端渲染 + 原生 CSS/JS，无前端构建步骤。控制台默认
 监听 `127.0.0.1:8090`；部署时可用 `GEN_STUDIO_HOST` 或 `web/data/settings.json` 改为 `0.0.0.0`
 （保存后需重启，见下文）。每个模型另有独立的**模型访问地址**（`127.0.0.1` /
 `0.0.0.0`），决定该模型进程自身监听在回环还是所有网卡；默认回环。
+
+导航按用途分组：**总览**（设备总览）· **控制**（模型控制、运行状态）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、密码设置）。登录后的默认落点与未登录回跳目标均为 `/overview`。
 
 > 前 5 项为最初约定的范围；视频 / 图像生成页是后续按要求新增的页面，不改变前 5 项行为。
 > 这里**没有**作品画廊、生成历史列表、用户注册、模型下载或公网暴露入口；控制台
@@ -70,11 +74,11 @@ curl -s http://127.0.0.1:30010/health
 
 | # | 需求 | 实现要点 | 如何验证 |
 |---|------|----------|----------|
-| 1 | 用户名 + 密码登录（默认 admin/admin） | `app/auth.py`：PBKDF2-HMAC-SHA256（260,000 次迭代 + 随机盐）用户库；`app/main.py`：服务端 session（HttpOnly / SameSite=Lax / 12h）+ CSRF token；未登录访问功能页由 `AuthRequired` 统一 303 到 `/login?next=...`，`/api/*` 返回 401 JSON | 未登录访问 `/control`、`/status`、`/password` 应跳转登录页；用 admin/admin 登录后进入「模型控制」 |
+| 1 | 用户名 + 密码登录（默认 admin/admin） | `app/auth.py`：PBKDF2-HMAC-SHA256（260,000 次迭代 + 随机盐）用户库；`app/main.py`：服务端 session（HttpOnly / SameSite=Lax / 12h）+ CSRF token；未登录访问功能页由 `AuthRequired` 统一 303 到 `/login?next=...`，`/api/*` 返回 401 JSON | 未登录访问 `/overview`、`/control`、`/status`、`/password` 应跳转登录页；用 admin/admin 登录后进入「设备总览」 |
 | 2 | 密码设置页（登录后修改密码） | `/password` 页面：校验当前密码 → 密码策略（6–64 字符、不得与当前相同、两次一致）→ 原子写入新哈希 → 注销其它会话、保留当前会话；全程校验 CSRF | 登录后在「密码设置」修改密码；旧密码失效、新密码可登录；另一个浏览器的会话被踢出 |
 | 3 | 模型控制：启动 / 停止，必须选择显卡；可分别配置模型访问地址 | `/control` 为两个模型各渲染一张卡片；启动表单强制选择 GPU（占位项「请选择显卡…」不可提交，服务端再次校验 `gpu_index` 必填且必须存在于实时 `nvidia-smi` 列表）；启动时以 `CUDA_VISIBLE_DEVICES=<所选卡>` 与 `GEN_STUDIO_MODEL_HOST=<该模型的访问地址>` 启动独立的 transient systemd user unit；每张卡片可独立把模型监听地址保存为 `127.0.0.1` 或 `0.0.0.0`；停止对 unit 发 `systemctl --user stop`（SIGTERM → 等待 → SIGKILL） | 无显卡信息时页面明确提示并禁用启动；不选显卡提交会被拒绝且不会启动进程；选定显卡启动后 `nvidia-smi` 可见占用；点击停止后 unit、进程与端口释放；重启控制台后模型 PID 不变 |
 | 4 | 运行状态页 | `/status` 服务端渲染，`/status/partial` 每 5 秒刷新；数据源为 `/proc`、`nvidia-smi`、模型自身 HTTP API；每个指标都带 `available` / `source` / `note`，取不到的值显示「不可用」并写明原因；H3 / Qwen 两块状态以 Sheet 页签切换，一次只显示一个 | 打开「运行状态」：出现 `minimax-h3` / `qwen-image2.0` 两个页签，点击只显示对应模型；H3 显示健康检查、PID、GPU 占用、SGLang 运行期信息；其队列与生成耗时明确标注不可用；Qwen-Image 显示 ComfyUI 版本与真实队列 |
-| 5 | 商务风视觉 | `app/static/app.css`：深海军蓝 + 暗金点缀、白色卡片、细边框表格、状态药丸、登录页左右分栏；无外部字体/CDN，CSP 保持严格 | 直接观察登录页、模型控制页、运行状态页的排版与配色 |
+| 5 | 商务风视觉 | `app/static/app.css`：深海军蓝 + 暗金点缀、1280px 栅格、白色卡片、细边框表格、状态药丸、登录页左右分栏；总览页 KPI 条与仪表盘同一套令牌；无外部字体/CDN，CSP 保持严格 | 直接观察登录页、设备总览、模型控制页、运行状态页的排版与配色 |
 | 6 | H3 视频生成（后续扩展） | `/generate`：提示词多行输入；分辨率默认 480（短边，可选 736）、时长默认 10 秒（4–15 秒）、画幅固定 16:9；`POST /api/generate` 调用本机 H3 `/v1/videos`，后台线程轮询 `/v1/videos/{id}`，成功后下载 MP4 到 `web/data/generated/`；`GET /api/generate/{id}` 返回进度；`GET /api/generate/{id}/video` 返回需登录的视频流。H3 未运行时页面明确提示，失败保留输入 | 打开「视频生成」：默认 480 / 10 秒；输入提示词提交后看到排队/生成/下载进度；完成后播放视频并回显本次提示词与参数；空提示词、非法分辨率/时长、H3 未启动均有可见中文错误 |
 | 7 | 图像生成（后续扩展，2026-11-08） | `/image`：参考图可选上传（png/jpg/webp/gif，≤20 MB，前端缩略图）、提示词（≤20000 字符）、分辨率 768/1024/1328/1536/2048（默认 1024）、宽高比（自动 / 1:1 / 4:3 / 3:2 / 16:9 / 21:9 / 3:4 / 2:3 / 9:16）、随机种子可选；`POST /api/image/generate`（CSRF + 登录）在服务端用 multipart 转发到 Qwen-Image `/generate`（无参考图时转发 JSON），同步等待结果（单张几十秒），返回 `images[0].b64` 供页面直出预览；下载按钮用 base64 生成 Blob 并以服务返回的 `filename` 命名 | 打开「图像生成」：上传参考图 + 提示词提交后看到已用时间与不确定进度条；完成后显示图片与参数回显，点击下载得到 PNG；不传参考图时纯文生图同样可用；空提示词、错误分辨率、非图片文件、服务不可达、超时均有可见中文错误 |
 
@@ -99,9 +103,10 @@ web/
 │   ├── manager.py           # 启动 / 停止 / 归属识别 / 状态持久化
 │   ├── units.py             # systemd --user unit 的启动、观察与停止
 │   ├── proc.py              # /proc、ss、端口、进程组工具
-│   ├── status.py            # 状态采集（如实标注不可用）
-│   ├── templates/           # base / login / control / generate / image / apikeys / status / password
-│   └── static/              # app.css / generate.js / image.js / apikeys.js / status.js / control.js / favicon.svg
+│   ├── status.py            # 状态采集（如实标注不可用）与总览采集（3 秒 TTL）
+│   ├── overview.py          # 归属 / 端口 → 统一状态标签（控制页与总览共用）
+│   ├── templates/           # base / login / overview / control / generate / image / apikeys / status / password + 共享宏
+│   └── static/              # app.css / overview.js / generate.js / image.js / apikeys.js / status.js / control.js / favicon.svg
 ├── tests/                   # pytest：登录、改密、启停、状态、视频/图像生成、API Keys、设备仪表盘
 └── data/（运行时生成，不入库）  # auth.json / state.json / model_access.json / api_keys.json / api_keys_usage.json / logs/ / generated/
 ```
@@ -117,6 +122,15 @@ web/
 - 所有写操作（登录后的 POST）校验每会话独立的 CSRF token，并校验 `Origin` 与
   `Host` 一致；响应附带 CSP、`X-Frame-Options: DENY`、`nosniff`、`no-store`。
 - 登录跳转 `next` 参数只接受站内绝对路径，拒绝 `//host`、`http://...` 等开放重定向。
+
+### 设备总览（登录落点，2026-11-20）
+
+- `GET /overview` 是登录后的默认落点；`/` 已登录时也 303 到这里，`/overview/partial` 每 5 秒由 `overview.js` 刷新，逻辑与 `/status` 的 partial 一致。
+- 顶部四格 KPI：运行中的模型 `n / 2`、GPU 平均利用率、内存使用率、占用最高的物理磁盘（挂载点 + 百分比）。
+- 设备仪表区复用 `/status` 的 CPU / 内存 / 每卡 GPU 仪表宏（`_macros.html`），下方是显卡概览表；再往下是两张只读模型卡，显示状态药丸、服务端口、所在显卡、运行时长与访问地址，按钮深链到 `/control#model-<id>`。
+- 采集走 `StatusCollector.collect_overview()`：`manager.detect()` 带 3 秒 TTL 缓存，据此判断归属与端口；不发起健康探测、不读取日志，因此总览页比状态页轻。检测本身仍会执行 `ss` / `systemctl --user show` / `/proc` 扫描，TTL 只是把 5 秒轮询降为约每 3 秒一次。
+- 「运行中」只统计归属明确且端口已监听的模型；进程在、端口未开时显示「启动中」，不计入 `n / 2`。两个模型仍受「只能同时运行一个」的本机约束，总览底部直接给出提示。
+- 会话过期时轮询返回 303 到登录页，前端检测 `response.redirected` 后整页跳到 `/login?next=%2Foverview`，不会把登录页片段塞进面板；`/status` 同样处理。
 
 ### 显卡选择（必选项）
 
@@ -276,8 +290,9 @@ web/
 
 ### 商务风前端
 
-- 深海军蓝顶栏与侧栏式登录页、暗金细节点缀、白色卡片 + 细边框表格、状态药丸、
-  等宽字体呈现端口 / PID / 版本；桌面与移动端均有响应式断点。
+- 60px 深海军蓝顶栏、暗金细节点缀、当前页金色下划线；正文使用 1280px 栅格、13.5px 基准字号、白色卡片 + 细边框，数字统一等宽右对齐，表格去掉斑马纹、只保留行悬停。
+- 总览页以「KPI 条 → 设备仪表 → 显卡概览 → 模型卡」四层组织，模型卡只读并深链到控制页；控制与状态页继承同一套令牌，不再换色或换字体。
+- 断点：≤1024px KPI 两列、模型卡单列；≤680px 全部单列、导航横向滚动、宽表格在卡片内横向滚动，避免整页出现横向溢出。
 - 不加载任何外部字体、CDN 或内联脚本，CSP 可保持 `script-src 'self'`；
   无 JS 时页面仍可读、表单仍可使用（仅自动刷新失效）。
 
@@ -341,8 +356,8 @@ CSRF 拒绝、启动后台任务。
 
 ## 手动验收清单
 
-1. 退出登录后访问 `http://127.0.0.1:8090/status` → 跳转登录页；登录后回到状态页。
-2. 用 `admin / admin` 登录 → 「密码设置」改为新密码 → 退出 → 旧密码登录失败、新密码成功。
+1. 退出登录后访问 `http://127.0.0.1:8090/status` → 跳转登录页；登录后回到状态页。直接登录（未带 `next`）→ 默认落在 `/overview`。
+2. 用 `admin / admin` 登录 → 顶部导航确认四组：总览 / 控制 / 生成 / 系统；「密码设置」改为新密码 → 退出 → 旧密码登录失败、新密码成功。
 3. 「模型控制」不选显卡点启动 → 页面提示必须选择显卡；将 `nvidia-smi` 改名（或
    临时设 `GEN_STUDIO_NVIDIA_SMI=/nonexistent`）后刷新 → 明确提示无法获取显卡且启动禁用。
 4. 打开「运行状态」→ 默认只显示 `minimax-h3` 面板；点 `qwen-image2.0` 页签只显示 Qwen
@@ -356,7 +371,7 @@ CSRF 拒绝、启动后台任务。
 8. 打开「视频生成」→ 默认 `480` / `10 秒`；直接提交空提示词应被拦截；填入提示词并
    确保 H3 已启动后提交 → 看到已用时间、生成/下载状态，完成后视频可播放，结果区回显
    本次提示词与参数；把分辨率改成 `736`、时长改成 `6` 再提交，H3 请求应按新参数发出。
-9. 观察三个页面的商务风样式：深蓝顶栏、白色卡片、暗金强调线、状态药丸。
+9. 观察「设备总览」「模型控制」「运行状态」：深蓝顶栏、金色当前页下划线、KPI 条、白色卡片、等宽右对齐数字；缩到 390px 宽确认无整页横向滚动，宽表格只在卡片内滚动。
 10. 启动 H3 后记录 `systemctl --user show gen-studio-minimax-h3 -p MainPID --value`；
     执行 `systemctl --user restart gen-studio` → 控制台恢复后 H3 PID 不变、`/health`
     仍为 200，控制页显示「运行中（systemd 单元）」，无需重新加载模型。

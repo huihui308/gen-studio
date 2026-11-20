@@ -103,3 +103,37 @@ def test_login_defaults_to_overview(client):
     )
     assert response.status_code == 303
     assert response.headers["location"] == "/overview"
+
+
+def test_overview_page_renders_dashboard(client):
+    login(client)
+    page = client.get("/overview")
+    assert page.status_code == 200
+    assert "<h1>设备总览</h1>" in page.text
+    assert "运行中的模型" in page.text
+    assert "GPU 平均利用率" in page.text
+    assert "内存使用率" in page.text
+    assert "磁盘最高占用" in page.text
+    assert page.text.count('class="gauge-card"') == 4
+    assert page.text.count("data-overview-model=") == 2
+    assert "/static/overview.js" in page.text
+    assert 'id="overview-root"' in page.text
+    assert "NaN" not in page.text
+    assert "undefined" not in page.text
+
+
+def test_overview_partial_is_body_only(client):
+    login(client)
+    page = client.get("/overview/partial")
+    assert page.status_code == 200
+    assert "<html" not in page.text
+    assert page.text.count("data-overview-model=") == 2
+
+
+def test_overview_marks_unavailable_gpu(make_app):
+    app = make_app(FakeProbe(error="nvidia-smi 测试注入"))
+    client = TestClient(app)
+    login(client)
+    page = client.get("/overview")
+    assert page.status_code == 200
+    assert "不可用" in page.text

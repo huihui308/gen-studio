@@ -3,36 +3,36 @@
    accents. No external fonts or assets (CSP stays strict). */
 
 :root {
-  --navy-950: #08131f;
-  --navy-900: #0d1c2d;
-  --navy-800: #14273d;
-  --navy-700: #1d3652;
-  --ink: #14202f;
-  --ink-2: #34465c;
-  --muted: #64748b;
-  --muted-2: #94a3b8;
-  --line: #dbe3ec;
-  --line-strong: #c4d0de;
-  --bg: #e9eef4;
-  --surface: #ffffff;
-  --surface-2: #f1f5f9;
-  --accent: #1e4e79;
-  --accent-strong: #173c5e;
-  --gold: #b9914a;
-  --gold-deep: #93702f;
-  --success: #047857;
-  --success-bg: #ecfdf5;
-  --success-line: #a7f3d0;
-  --warning: #b45309;
-  --warning-bg: #fffbeb;
-  --warning-line: #fde68a;
-  --danger: #b91c1c;
-  --danger-bg: #fef2f2;
-  --danger-line: #fecaca;
+  --navy-950: #080f1c;
+  --navy-900: #0c1726;
+  --navy-800: #132238;
+  --navy-700: #1c3350;
+  --ink: #e7eef8;
+  --ink-2: #b4c4d8;
+  --muted: #8a9fb6;
+  --muted-2: #687d94;
+  --line: #21324a;
+  --line-strong: #304763;
+  --bg: #0a1120;
+  --surface: #101a2b;
+  --surface-2: #16233a;
+  --accent: #3f7fbf;
+  --accent-strong: #336fa8;
+  --gold: #c9a45c;
+  --gold-deep: #dcc08a;
+  --success: #34d399;
+  --success-bg: #0f2a24;
+  --success-line: #1f5c4a;
+  --warning: #f5b544;
+  --warning-bg: #2a2210;
+  --warning-line: #6a5220;
+  --danger: #f07474;
+  --danger-bg: #2a1517;
+  --danger-line: #6b2b31;
   --radius: 8px;
   --radius-lg: 10px;
-  --shadow-sm: 0 1px 1px rgba(15, 29, 47, 0.05);
-  --shadow-md: 0 1px 2px rgba(15, 29, 47, 0.06), 0 12px 28px -18px rgba(15, 29, 47, 0.28);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 44px -26px rgba(0, 0, 0, 0.85);
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
@@ -54,7 +54,8 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #f2f5f9 0%, var(--bg) 300px);
+  background: var(--bg);
+  background-image: radial-gradient(1100px 520px at 50% -220px, #16253d 0%, transparent 72%);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 13.5px;
@@ -270,7 +271,7 @@ a:hover {
 .lede {
   margin-top: 8px;
   max-width: 780px;
-  color: #526174;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.7;
 }
@@ -351,21 +352,21 @@ a:hover {
   border-color: var(--success-line);
   border-left-color: var(--success);
   background: var(--success-bg);
-  color: #065f46;
+  color: var(--success);
 }
 
 .alert-error {
   border-color: var(--danger-line);
   border-left-color: var(--danger);
   background: var(--danger-bg);
-  color: #991b1b;
+  color: var(--danger);
 }
 
 .alert-warn {
   border-color: var(--warning-line);
   border-left-color: var(--warning);
   background: var(--warning-bg);
-  color: #854d0e;
+  color: var(--warning);
 }
 
 /* ------------------------------------------------------------------ cards */
@@ -480,7 +481,7 @@ a:hover {
   border: 1px dashed var(--line-strong);
   border-radius: 7px;
   background: var(--surface-2);
-  color: #526174;
+  color: var(--muted);
   font-size: 12.5px;
   line-height: 1.6;
 }
@@ -492,8 +493,8 @@ a:hover {
   padding: 3px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--surface-2);
+  color: var(--ink-2);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -520,8 +521,8 @@ a:hover {
 
 .pill-neutral {
   border-color: var(--line);
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 
 .chips {
@@ -536,7 +537,7 @@ a:hover {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface-2);
-  color: #475569;
+  color: var(--ink-2);
   font-size: 11.5px;
 }
 
@@ -546,21 +547,21 @@ a:hover {
 }
 
 .chip[data-state="ok"] {
-  color: #15803d;
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  color: var(--success);
+  border-color: var(--success-line);
+  background: var(--success-bg);
 }
 
 .chip[data-state="warn"] {
-  color: #b45309;
-  border-color: #fde68a;
-  background: #fffbeb;
+  color: var(--warning);
+  border-color: var(--warning-line);
+  background: var(--warning-bg);
 }
 
 .chip[data-state="error"] {
-  color: #b91c1c;
-  border-color: #fecaca;
-  background: #fef2f2;
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
 }
 
 .meta-grid {
@@ -620,9 +621,9 @@ a:hover {
   display: inline-block;
   margin-left: 4px;
   padding: 0 6px;
-  border: 1px solid #e7d6b4;
+  border: 1px solid var(--gold-deep);
   border-radius: 4px;
-  background: #fbf6ea;
+  background: rgba(201, 164, 92, 0.12);
   color: var(--gold-deep);
   font-size: 10px;
   font-weight: 700;
@@ -679,7 +680,7 @@ a:hover {
   border-left: 3px solid var(--danger);
   border-radius: 6px;
   background: var(--danger-bg);
-  color: #991b1b;
+  color: var(--danger);
   font-size: 12.5px;
 }
 
@@ -744,7 +745,7 @@ a:hover {
 
 .btn-danger-ghost:hover:not(:disabled) {
   background: var(--danger-bg);
-  border-color: #fca5a5;
+  border-color: var(--danger);
 }
 
 .btn-ghost {
@@ -767,7 +768,7 @@ a:hover {
 .btn-outline:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
-  background: #f8fbff;
+  background: rgba(63, 127, 191, 0.12);
 }
 
 .btn-sm {
@@ -816,7 +817,7 @@ a:hover {
 .select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(30, 78, 121, 0.14);
+  box-shadow: 0 0 0 3px rgba(63, 127, 191, 0.28);
 }
 
 .hint-inline {
@@ -950,7 +951,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   padding: 48px 32px;
-  background: linear-gradient(180deg, #f1f5f9 0%, var(--bg) 100%);
+  background: linear-gradient(180deg, #0f1b2d 0%, var(--bg) 100%);
 }
 
 .login-card {
@@ -961,7 +962,7 @@ a:hover {
   border-top: 2px solid var(--gold);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 24px 60px -32px rgba(13, 28, 45, 0.4);
+  box-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.65);
 }
 
 .login-title {
@@ -1200,7 +1201,7 @@ a:hover {
 }
 
 .field-table tbody tr:hover {
-  background: #eff4f9;
+  background: var(--surface-2);
 }
 
 .field-table td.num,
@@ -1219,7 +1220,7 @@ a:hover {
 
 .field-table tr.is-unavailable td,
 .field-table tr.is-unavailable th {
-  background: #fffdf6;
+  background: rgba(245, 181, 68, 0.06);
 }
 
 .badge-unavailable {
@@ -1238,7 +1239,7 @@ a:hover {
 .unavailable-reason {
   display: block;
   margin-top: 4px;
-  color: #92702c;
+  color: var(--gold-deep);
   font-size: 11.5px;
   line-height: 1.55;
 }
@@ -1506,7 +1507,7 @@ a:hover {
 
 .access-option.is-selected {
   border-color: var(--accent);
-  background: #f6f9fc;
+  background: rgba(63, 127, 191, 0.12);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
@@ -1544,7 +1545,7 @@ a:hover {
   padding: 1px 4px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #f8fafc;
+  background: var(--surface-2);
   font-family: var(--font-mono);
   font-size: 11.5px;
 }
@@ -1601,7 +1602,7 @@ a:hover {
   justify-content: space-between;
   gap: 12px;
   margin-top: 6px;
-  color: #64748b;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -1631,7 +1632,7 @@ a:hover {
 
 .size-preview {
   font-weight: 600;
-  color: #334155;
+  color: var(--ink-2);
 }
 
 .param-grid.param-grid-3 {
@@ -1649,8 +1650,8 @@ a:hover {
   border: 1px solid var(--line);
   border-left: 3px solid var(--gold);
   border-radius: 0 6px 6px 0;
-  background: #f8fafc;
-  color: #475569;
+  background: var(--surface-2);
+  color: var(--ink-2);
   font-size: 12.5px;
   line-height: 1.6;
 }
@@ -1659,7 +1660,7 @@ a:hover {
   padding: 30px 20px;
   border: 1px dashed var(--line);
   border-radius: 8px;
-  color: #64748b;
+  color: var(--muted);
   font-size: 13px;
   text-align: center;
 }
@@ -1678,7 +1679,7 @@ a:hover {
   margin: 10px 0 16px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef2f7;
+  background: var(--surface-2);
 }
 
 .progress-bar {
@@ -1721,7 +1722,7 @@ a:hover {
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f1f5f9;
+  background: var(--surface-2);
 }
 
 .image-wrap img {
@@ -1729,7 +1730,7 @@ a:hover {
   max-width: 100%;
   max-height: 520px;
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   cursor: zoom-in;
 }
 
@@ -1771,7 +1772,7 @@ body.lightbox-open {
   max-height: 92vh;
   cursor: zoom-in;
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   transform-origin: 50% 50%;
   will-change: transform;
@@ -1864,8 +1865,26 @@ body.lightbox-open {
 
 .file-input {
   padding: 8px 10px;
-  background: #fff;
+  background: var(--surface);
+  color: var(--muted);
   font-size: 12.5px;
+}
+
+.file-input::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.file-input::file-selector-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .file-foot {
@@ -1875,7 +1894,7 @@ body.lightbox-open {
   justify-content: space-between;
   gap: 10px;
   margin-top: 8px;
-  color: #64748b;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -1890,18 +1909,18 @@ body.lightbox-open {
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .hint-inline {
-  color: #94a3b8;
+  color: var(--muted-2);
   font-size: 12px;
   font-weight: 400;
 }
 
 .result-block h3 {
   margin: 0 0 8px;
-  color: #475569;
+  color: var(--ink-2);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1914,8 +1933,8 @@ body.lightbox-open {
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #f8fafc;
-  color: #334155;
+  background: var(--surface-2);
+  color: var(--ink-2);
   font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.65;
@@ -2083,8 +2102,8 @@ body.lightbox-open {
 
 .key-toggle-off {
   border-color: var(--line-strong);
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--surface-2);
+  color: var(--muted);
 }
 
 .key-actions {
@@ -2179,13 +2198,13 @@ body.lightbox-open {
 }
 
 .gauge-needle {
-  stroke: var(--navy-800);
+  stroke: var(--ink-2);
   stroke-width: 2;
   stroke-linecap: round;
 }
 
 .gauge-hub {
-  fill: var(--navy-800);
+  fill: var(--ink-2);
 }
 
 .gauge-value {

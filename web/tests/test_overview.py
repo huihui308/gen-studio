@@ -76,3 +76,30 @@ def test_collect_overview_cache_expires(make_app, monkeypatch):
     app.state.collector.collect_overview()
     app.state.collector.collect_overview()
     assert len(calls) == 4
+
+
+def test_overview_requires_login(make_app):
+    client = TestClient(make_app())
+    response = client.get("/overview", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/login?next=")
+    response = client.get("/overview/partial", follow_redirects=False)
+    assert response.status_code == 303
+
+
+def test_root_redirects_to_overview_when_logged_in(make_app):
+    client = TestClient(make_app())
+    login(client)
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/overview"
+
+
+def test_login_defaults_to_overview(client):
+    response = client.post(
+        "/login",
+        data={"username": "admin", "password": "admin", "next_path": ""},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/overview"

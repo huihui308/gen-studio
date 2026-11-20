@@ -84,7 +84,7 @@ class AuthRequired(Exception):
 def _safe_next(value: str | None) -> str:
     if value and value.startswith("/") and not value.startswith("//") and "\\" not in value:
         return value
-    return "/control"
+    return "/overview"
 
 
 def _redirect(path: str, *, notice: str | None = None, error: str | None = None) -> RedirectResponse:
@@ -373,13 +373,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "service_port": port,
         }
 
+    def overview_context(request: Request) -> dict:
+        payload = collector.collect_overview()
+        store = request.app.state.model_access_store
+        for model_id, model in payload["models"].items():
+            model["access_host"] = store.get(model_id)
+        return payload
+
     # ----------------------------------------------------------------- pages
 
     @app.get("/", include_in_schema=False)
     async def root(request: Request):
         if get_session(request) is None:
             return RedirectResponse("/login", status_code=303)
-        return RedirectResponse("/control", status_code=303)
+        return RedirectResponse("/overview", status_code=303)
 
     @app.get("/login", response_class=HTMLResponse)
     async def login_page(request: Request):
@@ -393,7 +400,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request,
         username: str = Form(...),
         password: str = Form(...),
-        next_path: str = Form("/control"),
+        next_path: str = Form("/overview"),
     ):
         username = username.strip()
         if not users.verify(username, password):
@@ -803,6 +810,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ApiKeyError as exc:
             return _redirect("/apikeys", error=str(exc))
         return _redirect("/apikeys", notice=f"API Key #{key_id} 已删除")
+
+    @app.get("/overview", response_class=HTMLResponse)
+    async def overview_page(request: Request):
+        session = require_user(request)
+        return render(
+            request,
+            "overview.html",
+            session=session,
+            active="overview",
+            payload=overview_context(request),
+        )
+
+    @app.get("/overview/partial", response_class=HTMLResponse)
+    async def overview_partial(request: Request):
+        session = require_user(request)
+        return render(
+            request,
+            "_overview_body.html",
+            session=session,
+            payload=overview_context(request),
+        )
 
     @app.get("/status", response_class=HTMLResponse)
     async def status_page(request: Request):

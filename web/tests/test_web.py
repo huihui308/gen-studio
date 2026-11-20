@@ -53,7 +53,8 @@ def fields_by_label(fields: list[dict]) -> dict[str, dict]:
 # --------------------------------------------------------------- requirement 1
 def test_unauthenticated_pages_redirect_to_login(make_app):
     client = TestClient(make_app())
-    for path in ("/", "/control", "/status", "/password", "/status/partial", "/api/status"):
+    for path in ("/", "/control", "/status", "/password", "/status/partial",
+                 "/overview", "/overview/partial", "/api/status"):
         response = client.get(path, follow_redirects=False)
         if path == "/api/status":
             assert response.status_code == 401
@@ -101,7 +102,7 @@ def test_login_refuses_open_redirect(make_app):
             follow_redirects=False,
         )
         assert response.status_code == 303
-        assert response.headers["location"] == "/control"
+        assert response.headers["location"] == "/overview"
 
 
 def test_logout_requires_csrf_and_clears_session(client):

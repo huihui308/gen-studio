@@ -41,6 +41,16 @@ def test_page_shows_full_connection_url(client, monkeypatch):
     assert page.headers["cache-control"] == "no-store"
 
 
+def test_restart_button_asks_for_confirmation(client, monkeypatch):
+    login(client)
+    monkeypatch.setattr("app.main.dshweb.collect", lambda lan_ip: dict(PAYLOAD))
+    page = client.get("/dsh")
+    assert page.status_code == 200
+    assert 'data-confirm="确认重启 DSH Web？' in page.text
+    script = client.get("/static/dsh.js").text
+    assert 'button[data-confirm]' in script
+
+
 def test_unknown_action_redirects_with_error(client, monkeypatch):
     login(client)
     monkeypatch.setattr("app.main.dshweb.collect", lambda lan_ip: dict(PAYLOAD))

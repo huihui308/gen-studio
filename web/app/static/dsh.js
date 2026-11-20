@@ -241,5 +241,14 @@
   });
 
   checkBtn.addEventListener("click", checkVersion);
+
+  document.querySelectorAll("button[data-confirm]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      if (!window.confirm(button.getAttribute("data-confirm"))) {
+        event.preventDefault();
+      }
+    });
+  });
+
   checkVersion();
 })();

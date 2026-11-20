@@ -92,7 +92,8 @@
   <form method="post" action="/dsh/action" class="card-actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button class="btn btn-primary btn-sm" type="submit" name="action" value="start">启动</button>
-    <button class="btn btn-outline btn-sm" type="submit" name="action" value="restart">重启</button>
+    <button class="btn btn-outline btn-sm" type="submit" name="action" value="restart"
+            data-confirm="确认重启 DSH Web？重启会断开当前打开的 DSH 页面；会话保存在磁盘，重连即恢复。">重启</button>
     <button class="btn btn-danger-ghost btn-sm" type="submit" name="action" value="stop">停止</button>
   </form>
 </div>

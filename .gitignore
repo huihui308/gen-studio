@@ -21,6 +21,9 @@ qwen-image/ComfyUI/
 qwen-image/output/
 qwen-image/temp/
 qwen-image/logs/
+# 说书工作台的生成图（46MB）与参考图（5.4MB）：运行产物/输入素材，不入库
+qwen-image/out_wuxia/
+qwen-image/refs/
 
 # codegraph 索引库（GB 级二进制）
 .codegraph/

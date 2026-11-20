@@ -12,7 +12,7 @@
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/overview" aria-label="{{ app_name }} 首页">
+      <a class="brand" href="/status" aria-label="{{ app_name }} 首页">
         <span class="brand-mark" aria-hidden="true">DC</span>
         <span class="brand-text">
           <span class="brand-name">{{ app_name }}</span>
@@ -20,10 +20,8 @@
         </span>
       </a>
       <nav class="nav" aria-label="主导航">
-        <a href="/overview" class="nav-link{% if active == 'overview' %} is-active{% endif %}">设备总览</a>
-        <span class="nav-sep" aria-hidden="true"></span>
-        <a href="/control" class="nav-link{% if active == 'control' %} is-active{% endif %}">模型控制</a>
         <a href="/status" class="nav-link{% if active == 'status' %} is-active{% endif %}">运行状态</a>
+        <a href="/control" class="nav-link{% if active == 'control' %} is-active{% endif %}">模型控制</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="/generate" class="nav-link{% if active == 'generate' %} is-active{% endif %}">视频生成</a>
         <a href="/image" class="nav-link{% if active == 'image' %} is-active{% endif %}">图像生成</a>

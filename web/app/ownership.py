@@ -1,4 +1,4 @@
-"""Ownership semantics shared by the control page and the device overview.
+"""Ownership semantics shared by the control page and the merged status page.
 
 Both pages must agree on what "running" means: a model is running only when
 its process has an identified owner *and* its service port is listening.

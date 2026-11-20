@@ -19,7 +19,7 @@ from conftest import FakeProbe, login
 def test_api_status_includes_device_block(client):
     login(client)
     data = client.get("/api/status").json()
-    assert set(data) == {"generated_at", "generated_at_local", "gpus", "device", "models"}
+    assert set(data) == {"generated_at", "generated_at_local", "gpus", "device", "models", "kpi"}
 
     cpu = data["device"]["cpu"]
     assert cpu["source"] == "/proc/stat"

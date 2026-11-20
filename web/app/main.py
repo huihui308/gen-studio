@@ -40,7 +40,7 @@ from .auth import (
 )
 from .catalog import CATALOG, MODEL_ORDER
 from .config import APP_NAME, APP_SUBTITLE, SESSION_COOKIE, Settings
-from .overview import ownership_state
+from .ownership import ownership_state
 from .generation import (
     ASPECT_RATIO,
     DEFAULT_DURATION,
@@ -84,7 +84,7 @@ class AuthRequired(Exception):
 def _safe_next(value: str | None) -> str:
     if value and value.startswith("/") and not value.startswith("//") and "\\" not in value:
         return value
-    return "/overview"
+    return "/status"
 
 
 def _redirect(path: str, *, notice: str | None = None, error: str | None = None) -> RedirectResponse:
@@ -284,8 +284,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             spec = CATALOG[model_id]
             detection = manager.detect(model_id)
             state = manager.state(model_id)
-            # Ownership vocabulary is shared with the device overview so the
-            # two pages never disagree about "running" vs "starting".
+            # Ownership vocabulary is shared with the status page so model
+            # control and the dashboard never disagree on running vs starting.
             label, tone = ownership_state(detection, state)
 
             # 互斥强约束：另一个模型在运行时禁用本模型的启动按钮（后端 start()
@@ -373,8 +373,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "service_port": port,
         }
 
-    def overview_context(request: Request) -> dict:
-        payload = collector.collect_overview()
+    def status_payload(request: Request) -> dict:
+        payload = collector.collect()
         store = request.app.state.model_access_store
         for model_id, model in payload["models"].items():
             model["access_host"] = store.get(model_id)
@@ -386,7 +386,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def root(request: Request):
         if get_session(request) is None:
             return RedirectResponse("/login", status_code=303)
-        return RedirectResponse("/overview", status_code=303)
+        return RedirectResponse("/status", status_code=303)
 
     @app.get("/login", response_class=HTMLResponse)
     async def login_page(request: Request):
@@ -400,7 +400,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request,
         username: str = Form(...),
         password: str = Form(...),
-        next_path: str = Form("/overview"),
+        next_path: str = Form("/status"),
     ):
         username = username.strip()
         if not users.verify(username, password):
@@ -811,38 +811,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return _redirect("/apikeys", error=str(exc))
         return _redirect("/apikeys", notice=f"API Key #{key_id} 已删除")
 
-    @app.get("/overview", response_class=HTMLResponse)
-    async def overview_page(request: Request):
-        session = require_user(request)
-        return render(
-            request,
-            "overview.html",
-            session=session,
-            active="overview",
-            payload=overview_context(request),
-        )
+    @app.get("/overview", include_in_schema=False)
+    async def overview_redirect(request: Request):
+        require_user(request)
+        return RedirectResponse("/status", status_code=303)
 
-    @app.get("/overview/partial", response_class=HTMLResponse)
-    async def overview_partial(request: Request):
-        session = require_user(request)
-        return render(
-            request,
-            "_overview_body.html",
-            session=session,
-            payload=overview_context(request),
-        )
+    @app.get("/overview/partial", include_in_schema=False)
+    async def overview_partial_redirect(request: Request):
+        require_user(request)
+        return RedirectResponse("/status", status_code=303)
 
     @app.get("/status", response_class=HTMLResponse)
     async def status_page(request: Request):
         session = require_user(request)
-        payload = collector.collect()
-        return render(request, "status.html", session=session, active="status", payload=payload)
+        return render(
+            request,
+            "status.html",
+            session=session,
+            active="status",
+            payload=status_payload(request),
+        )
 
     @app.get("/status/partial", response_class=HTMLResponse)
     async def status_partial(request: Request):
         session = require_user(request)
-        payload = collector.collect()
-        return render(request, "_status_body.html", session=session, payload=payload)
+        return render(request, "_status_body.html", session=session, payload=status_payload(request))
 
     @app.get("/api/status")
     async def api_status(request: Request):

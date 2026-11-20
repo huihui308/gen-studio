@@ -69,7 +69,7 @@ def test_status_page_renders_disk_table(make_app, monkeypatch):
     page = client.get("/status")
     assert page.status_code == 200
     assert "磁盘空间" in page.text
-    assert "/proc/mounts" in page.text and "statvfs" in page.text
+    assert "挂载点容量与使用率" in page.text
     assert "/mnt/sdb1" in page.text
     assert "60.0 / 100.0 GiB" in page.text
     assert "190.0 / 200.0 GiB" in page.text

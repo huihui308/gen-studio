@@ -3,10 +3,38 @@
 {% set device = payload.get('device') or {} %}
 {% set cpu = device.get('cpu') or {'available': false, 'note': '设备数据不可用'} %}
 {% set mem = device.get('memory') or {'available': false, 'note': '设备数据不可用'} %}
+
+{% set kpi = payload.kpi %}
+<div class="kpi-row">
+  <div class="kpi">
+    <span class="kpi-label">运行中的模型</span>
+    <span class="kpi-value">{{ kpi.running.count }}<span class="kpi-unit"> / {{ kpi.running.total }}</span></span>
+    <span class="kpi-sub">{{ kpi.running.current or '空闲' }}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">GPU 平均利用率</span>
+    <span class="kpi-value">{% if kpi.gpu_util.available %}{{ kpi.gpu_util.percent }}%{% else %}不可用{% endif %}</span>
+    <span class="kpi-sub">{{ '全部显卡的平均值' if kpi.gpu_util.available else '显卡数据不可用' }}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">内存使用率</span>
+    <span class="kpi-value">{% if kpi.memory.available %}{{ kpi.memory.percent }}%{% else %}不可用{% endif %}</span>
+    <span class="kpi-sub">
+      {% if kpi.memory.available and kpi.memory.used_gb is not none and kpi.memory.total_gb is not none %}
+      已用 {{ kpi.memory.used_gb }} / {{ kpi.memory.total_gb }} GiB
+      {% else %}—{% endif %}
+    </span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">磁盘最高占用</span>
+    <span class="kpi-value">{% if kpi.disk.available %}{{ kpi.disk.percent }}%{% else %}不可用{% endif %}</span>
+    <span class="kpi-sub">{% if kpi.disk.available %}挂载点 {{ kpi.disk.mount or '—' }}{% else %}—{% endif %}</span>
+  </div>
+</div>
 <section class="card" aria-labelledby="device-gauges-title">
   <div class="section-head">
     <h2 class="section-title" id="device-gauges-title">设备仪表盘</h2>
-    <p class="section-meta">CPU / 内存来自 <code>/proc</code>，显存与利用率来自 <code>nvidia-smi</code> · 每 5 秒刷新</p>
+    <p class="section-meta">CPU / 内存 / 显卡实时采样 · 每 5 秒刷新</p>
   </div>
   <div class="gauge-grid">
     {{ gauge(
@@ -37,7 +65,7 @@
         gpu.util_tone or 'ok',
         (gpu.utilization_pct | string ~ '%') if gpu.utilization_pct is not none else '—',
         (gpu.name ~ ' · 显存 ' ~ gpu.memory_used_mb ~ ' / ' ~ gpu.memory_total_mb ~ ' MiB · '
-         ~ gpu.temperature_c ~ '°C') if gpu.memory_used_mb is not none and gpu.temperature_c is not none
+         ~ gpu.temperature_c ~ '°C') if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none and gpu.temperature_c is not none
           else (gpu.name or 'GPU ' ~ gpu.index),
         bar_pct=gpu.vram_percent, bar_tone=gpu.vram_tone or 'ok'
     ) }}
@@ -69,10 +97,10 @@
       <tr>
         <td class="mono">GPU {{ gpu.index }}</td>
         <td>{{ gpu.name }}</td>
-        <td class="mono">{{ gpu.memory_used_mb }} / {{ gpu.memory_total_mb }} MiB</td>
-        <td class="mono">{{ gpu.memory_free_mb }} MiB</td>
-        <td class="mono">{{ gpu.utilization_pct }} %</td>
-        <td class="mono">{{ gpu.temperature_c }} °C</td>
+        <td class="mono">{% if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none %}{{ gpu.memory_used_mb }} / {{ gpu.memory_total_mb }} MiB{% else %}—{% endif %}</td>
+        <td class="mono">{% if gpu.memory_free_mb is not none %}{{ gpu.memory_free_mb }} MiB{% else %}—{% endif %}</td>
+        <td class="mono">{% if gpu.utilization_pct is not none %}{{ gpu.utilization_pct }} %{% else %}—{% endif %}</td>
+        <td class="mono">{% if gpu.temperature_c is not none %}{{ gpu.temperature_c }} °C{% else %}—{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -88,7 +116,7 @@
 <section class="card status-overview" aria-labelledby="disk-overview-title">
   <div class="section-head">
     <h2 class="section-title" id="disk-overview-title">磁盘空间</h2>
-    <p class="section-meta">挂载清单来自 <code>/proc/mounts</code>，容量来自 <code>statvfs</code>（口径同 <code>df</code>）· 每 5 秒刷新</p>
+    <p class="section-meta">挂载点容量与使用率 · 每 5 秒刷新</p>
   </div>
   {% if disk.available %}
   <table class="field-table disk-table">
@@ -168,6 +196,7 @@
     <div><dt>启动时间</dt><dd>{% if model.state.started_at %}<time class="mono" datetime="{{ model.state.started_at }}">{{ model.state.started_at }}</time>{% else %}—{% endif %}</dd></div>
     <div><dt>运行时长</dt><dd>{% if model.state.uptime_label %}{{ model.state.uptime_label }}{% else %}—{% endif %}</dd></div>
     <div><dt>服务端口</dt><dd class="mono">端口 {{ model.port }} · {{ '监听中' if model.state.port_open else '未监听' }}</dd></div>
+    <div><dt>访问地址</dt><dd class="mono">{{ model.access_host or '—' }}{% if model.access_host %}<span class="fact-note">（配置，下次启动生效）</span>{% endif %}</dd></div>
     <div><dt>后端</dt><dd>{{ model.backend }}</dd></div>
   </dl>
 

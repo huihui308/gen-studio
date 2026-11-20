@@ -1,0 +1,146 @@
+"""The merged status page: device KPIs, gauges and model details in one view."""
+
+import time
+
+from fastapi.testclient import TestClient
+
+from app.manager import Detection
+from conftest import FakeProbe, Gpu, csrf_token, login
+
+
+def fake_detection(model_id="qwen-image2.0", *, port_open=True, managed=True,
+                   unmanaged=False, marker_match=False):
+    return Detection(
+        model_id=model_id, managed=managed, pid=4242, pgid=4242,
+        cmdline="fake", start_epoch=time.time() - 120, gpu_index=1,
+        gpu_source="测试注入", listener_pid=4242, unmanaged=unmanaged,
+        marker_match=marker_match, port_open=port_open, log_path=None,
+        note=None, unit_name=None,
+    )
+
+
+def test_collect_includes_device_kpi(make_app):
+    app = make_app()
+    payload = app.state.collector.collect()
+    assert set(payload) == {"generated_at", "generated_at_local", "gpus", "device", "models", "kpi"}
+    assert payload["kpi"]["running"] == {"count": 0, "total": 2, "current": None}
+    assert payload["kpi"]["gpu_util"]["available"] is True
+    assert payload["kpi"]["memory"]["available"] is True
+    assert payload["kpi"]["disk"]["available"] is True
+
+
+def test_collect_kpi_does_not_count_loading_model(make_app, monkeypatch):
+    app = make_app()
+    monkeypatch.setattr(app.state.manager, "detect", lambda mid: fake_detection(mid, port_open=False))
+    payload = app.state.collector.collect()
+    assert payload["kpi"]["running"]["count"] == 0
+    assert payload["models"]["qwen-image2.0"]["state"]["label"] == "启动中"
+
+
+def test_collect_kpi_counts_running_model(make_app, monkeypatch):
+    app = make_app()
+    monkeypatch.setattr(
+        app.state.manager,
+        "detect",
+        lambda mid: fake_detection(mid, port_open=(mid == "qwen-image2.0"), managed=(mid == "qwen-image2.0")),
+    )
+    payload = app.state.collector.collect()
+    assert payload["kpi"]["running"]["count"] == 1
+    assert "Qwen-Image-2.1-Turbo" in payload["kpi"]["running"]["current"]
+
+
+def test_root_redirects_to_status_when_logged_in(make_app):
+    client = TestClient(make_app())
+    login(client)
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/status"
+
+
+def test_login_defaults_to_status(client):
+    response = client.post(
+        "/login",
+        data={"username": "admin", "password": "admin", "next_path": ""},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/status"
+
+
+def test_overview_redirects_to_status(client):
+    login(client)
+    response = client.get("/overview", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/status"
+    partial = client.get("/overview/partial", follow_redirects=False)
+    assert partial.status_code == 303
+    assert partial.headers["location"] == "/status"
+
+
+def test_status_page_renders_merged_dashboard(client):
+    login(client)
+    page = client.get("/status")
+    assert page.status_code == 200
+    assert "<h1>运行状态</h1>" in page.text
+    assert "运行中的模型" in page.text
+    assert "GPU 平均利用率" in page.text
+    assert "内存使用率" in page.text
+    assert "磁盘最高占用" in page.text
+    assert page.text.count('class="gauge-card"') == 4
+    assert page.text.count("data-status-tab=") == 2
+    assert "/static/status.js" in page.text
+    assert "/static/overview.js" not in page.text
+    assert 'id="status-root"' in page.text
+    assert "NaN" not in page.text
+    assert "undefined" not in page.text
+
+
+def test_status_partial_is_body_only_and_has_dashboard(client):
+    login(client)
+    page = client.get("/status/partial")
+    assert page.status_code == 200
+    assert "<html" not in page.text
+    assert "运行中的模型" in page.text
+    assert "运行指标" in page.text
+
+
+def test_status_marks_unavailable_gpu(make_app):
+    app = make_app(FakeProbe(error="nvidia-smi 测试注入"))
+    client = TestClient(app)
+    login(client)
+    page = client.get("/status")
+    assert page.status_code == 200
+    assert "不可用" in page.text
+
+
+def test_status_renders_dash_for_partial_gpu_metrics(make_app):
+    probe = FakeProbe((
+        Gpu(0, "GPU-aaaa", "NVIDIA GeForce RTX 3080 Ti", 12288, 1024, 11264, None, None),
+    ))
+    app = make_app(probe)
+    client = TestClient(app)
+    login(client)
+    page = client.get("/status")
+    assert page.status_code == 200
+    assert "None" not in page.text
+
+
+def test_status_shows_configured_access_host(client):
+    login(client)
+    token = csrf_token(client, "/control")
+    response = client.post(
+        "/control/qwen-image2.0/access",
+        data={"csrf_token": token, "access_host": "0.0.0.0"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    page = client.get("/status")
+    assert "0.0.0.0" in page.text
+    assert "下次启动生效" in page.text
+
+
+def test_nav_has_no_separate_overview_entry(client):
+    login(client)
+    page = client.get("/status")
+    assert '<a class="brand" href="/status"' in page.text
+    assert "设备总览" not in page.text

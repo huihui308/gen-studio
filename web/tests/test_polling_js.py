@@ -19,12 +19,3 @@ def test_status_poll_redirects_to_login_on_session_loss(client):
     ok_check = script.index("if (!response.ok)")
     assert guard < ok_check
 
-
-def test_overview_poll_redirects_to_login_on_session_loss(client):
-    login(client)
-    script = client.get("/static/overview.js").text
-    assert "response.redirected" in script
-    assert "/login?next=%2Foverview" in script
-    guard = script.index("response.redirected")
-    ok_check = script.index("if (!response.ok)")
-    assert guard < ok_check

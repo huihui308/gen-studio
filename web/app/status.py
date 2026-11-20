@@ -11,7 +11,6 @@ Honesty rules (requirement 4):
 
 from __future__ import annotations
 
-import copy
 import json
 import math
 import os
@@ -27,11 +26,7 @@ from .catalog import CATALOG, MODEL_ORDER, ModelSpec
 from .config import Settings
 from .gpu import GpuProbe
 from .manager import Detection, ModelManager
-from .overview import ownership_state
-
-#: The overview page polls every 5 s; a 3 s cache keeps repeated renders (and
-#: the poll itself) from re-running process/systemd detection each time.
-OVERVIEW_TTL_S = 3.0
+from .ownership import ownership_state
 
 
 def _iso(epoch: float | None) -> str | None:
@@ -219,6 +214,46 @@ def _http_get_json(url: str, timeout: float) -> _HttpResult:
         return _HttpResult(False, None, None, None, f"请求失败：{exc}")
 
 
+def _kpi_payload(gpus: dict[str, Any], device: dict[str, Any], models: dict[str, Any]) -> dict[str, Any]:
+    """Headline numbers for the merged status page, derived from one snapshot."""
+
+    running = [
+        model["name"]
+        for model in models.values()
+        if model.get("owned_running")
+    ]
+    util_values = [
+        item["utilization_pct"]
+        for item in gpus["items"]
+        if item["utilization_pct"] is not None
+    ]
+    memory = device["memory"]
+    disk_items = [item for item in device["disk"]["items"] if item["available"]]
+    top_disk = max(disk_items, key=lambda item: item["percent"] or 0.0, default=None)
+    return {
+        "running": {
+            "count": len(running),
+            "total": len(MODEL_ORDER),
+            "current": running[0] if running else None,
+        },
+        "gpu_util": {
+            "available": bool(gpus["available"] and util_values),
+            "percent": round(sum(util_values) / len(util_values), 1) if util_values else None,
+        },
+        "memory": {
+            "available": bool(memory.get("available")),
+            "percent": memory.get("percent"),
+            "used_gb": round(memory["used_mb"] / 1024, 1) if memory.get("used_mb") is not None else None,
+            "total_gb": round(memory["total_mb"] / 1024, 1) if memory.get("total_mb") is not None else None,
+        },
+        "disk": {
+            "available": top_disk is not None,
+            "percent": top_disk["percent"] if top_disk else None,
+            "mount": top_disk["mount"] if top_disk else None,
+        },
+    }
+
+
 class StatusCollector:
     def __init__(self, settings: Settings, gpu_probe: GpuProbe, manager: ModelManager) -> None:
         self.settings = settings
@@ -230,8 +265,6 @@ class StatusCollector:
         self._cpu_lock = threading.Lock()
         self._cpu_prev: tuple[float, int, int] | None = None        # (时刻, 总, 空闲)
         self._cpu_sample: tuple[float, float] | None = None         # (采样时刻, 占用率 %)
-        self._overview_lock = threading.Lock()
-        self._overview_cache: tuple[float, dict[str, Any]] | None = None
         try:
             total, idle = _read_proc_stat()
             self._cpu_prev = (time.time(), total, idle)
@@ -264,109 +297,17 @@ class StatusCollector:
     def collect(self) -> dict[str, Any]:
         started = time.time()
         listing = self.gpu_probe.list()
-        gpu_payload = self._gpu_payload(listing)
-        models = {model_id: self._model(model_id, listing) for model_id in MODEL_ORDER}
-        return {
-            "generated_at": _iso(started),
-            "generated_at_local": datetime.fromtimestamp(started).astimezone().isoformat(timespec="seconds"),
-            "gpus": gpu_payload,
-            "device": {"cpu": self._cpu(), "memory": self._memory(), "disk": self._disk()},
-            "models": models,
-        }
-
-    def collect_overview(self) -> dict[str, Any]:
-        """Cheap device snapshot for the landing page.
-
-        Deliberately skips the per-model HTTP health probe and log reads: the
-        overview answers "what is this machine doing" with process ownership
-        and port state, not backend readiness. Results are cached for
-        ``OVERVIEW_TTL_S`` so the 5 s poll and page switches reuse one
-        detection pass for both models. A cache miss still runs detection,
-        which takes the manager lock, so it can wait for an in-flight
-        start/stop; the overview only avoids paying that cost on every poll.
-        """
-
-        with self._overview_lock:
-            now = time.time()
-            if self._overview_cache is not None:
-                cached_at, cached = self._overview_cache
-                if now - cached_at < OVERVIEW_TTL_S:
-                    return copy.deepcopy(cached)
-
-        started = time.time()
-        listing = self.gpu_probe.list()
         gpus = self._gpu_payload(listing)
         device = {"cpu": self._cpu(), "memory": self._memory(), "disk": self._disk()}
-        models: dict[str, Any] = {}
-        running: list[str] = []
-        for model_id in MODEL_ORDER:
-            spec = CATALOG[model_id]
-            detection = self.manager.detect(model_id)
-            state = self.manager.state(model_id)
-            label, tone = ownership_state(detection, state)
-            uptime = (
-                _human_duration(time.time() - detection.start_epoch)
-                if detection.start_epoch is not None
-                else None
-            )
-            models[model_id] = {
-                "id": model_id,
-                "name": spec.name,
-                "vendor": spec.vendor,
-                "summary": spec.summary,
-                "port": spec.port,
-                "port_open": detection.port_open,
-                "pid": detection.pid,
-                "unit_name": detection.unit_name,
-                "gpu_index": detection.gpu_index,
-                "started_at": _iso(detection.start_epoch),
-                "uptime_label": uptime,
-                "state": {"label": label, "tone": tone},
-                "access_host": None,
-            }
-            if detection.port_open and (detection.managed or (detection.unmanaged and detection.marker_match)):
-                running.append(spec.name)
-
-        util_values = [
-            item["utilization_pct"]
-            for item in gpus["items"]
-            if item["utilization_pct"] is not None
-        ]
-        memory = device["memory"]
-        disk_items = [item for item in device["disk"]["items"] if item["available"]]
-        top_disk = max(disk_items, key=lambda item: item["percent"] or 0.0, default=None)
-        payload: dict[str, Any] = {
+        models = {model_id: self._model(model_id, listing) for model_id in MODEL_ORDER}
+        return {
             "generated_at": _iso(started),
             "generated_at_local": datetime.fromtimestamp(started).astimezone().isoformat(timespec="seconds"),
             "gpus": gpus,
             "device": device,
             "models": models,
-            "kpi": {
-                "running": {
-                    "count": len(running),
-                    "total": len(MODEL_ORDER),
-                    "current": running[0] if running else None,
-                },
-                "gpu_util": {
-                    "available": bool(listing.available and util_values),
-                    "percent": round(sum(util_values) / len(util_values), 1) if util_values else None,
-                },
-                "memory": {
-                    "available": bool(memory.get("available")),
-                    "percent": memory.get("percent"),
-                    "used_gb": round(memory["used_mb"] / 1024, 1) if memory.get("used_mb") is not None else None,
-                    "total_gb": round(memory["total_mb"] / 1024, 1) if memory.get("total_mb") is not None else None,
-                },
-                "disk": {
-                    "available": top_disk is not None,
-                    "percent": top_disk["percent"] if top_disk else None,
-                    "mount": top_disk["mount"] if top_disk else None,
-                },
-            },
+            "kpi": _kpi_payload(gpus, device, models),
         }
-        with self._overview_lock:
-            self._overview_cache = (time.time(), payload)
-        return copy.deepcopy(payload)
 
     # ---------------------------------------------------------------- device
     def _cpu_sampler(self) -> None:
@@ -526,6 +467,12 @@ class StatusCollector:
             "log_path": log_path,
             "log_tail": log_tail,
             "log_available": bool(log_tail),
+            # Ownership (not health) decides whether this counts as running:
+            # the same rule as the control page and the old overview.
+            "owned_running": bool(
+                detection.port_open
+                and (detection.managed or (detection.unmanaged and detection.marker_match))
+            ),
         }
 
     # ----------------------------------------------------------------- health

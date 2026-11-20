@@ -27,7 +27,7 @@
   <div class="kpi">
     <span class="kpi-label">磁盘最高占用</span>
     <span class="kpi-value">{% if kpi.disk.available %}{{ kpi.disk.percent }}%{% else %}不可用{% endif %}</span>
-    <span class="kpi-sub">{{ kpi.disk.mount or '—' }}</span>
+    <span class="kpi-sub">{% if kpi.disk.available %}挂载点 {{ kpi.disk.mount or '—' }}{% else %}—{% endif %}</span>
   </div>
 </div>
 
@@ -77,7 +77,7 @@
   {% endif %}
 </section>
 
-<section class="card" aria-labelledby="overview-gpu-title">
+<section class="card table-card" aria-labelledby="overview-gpu-title">
   <div class="section-head">
     <h2 class="section-title" id="overview-gpu-title">显卡概览</h2>
     <p class="section-meta">

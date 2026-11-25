@@ -1,15 +1,27 @@
 {% extends "base.html" %}
 {% block title %}DSH Web{% endblock %}
+{% block body_class %}dsh-body{% endblock %}
 {% block content %}
+{# 模板先于后端上线也能用：旧进程还没有 scheme/health（端口是回环探测的老结果），
+   这里退化成「只按 systemd 状态上色 + 端口标未检测 + 链接按当前 scheme 归一」，
+   重启控制台后自动切到精确值。 #}
+{% set scheme = payload.scheme if payload.scheme is defined else 'https' %}
+{% set probed = payload.scheme is defined %}
+{% set health = payload.health if payload.health is defined else {
+  'tone': 'ok' if payload.active else ('error' if payload.sub == 'failed' else 'idle'),
+  'label': '运行中' if payload.active else ('启动失败' if payload.sub == 'failed' else '未运行'),
+  'note': payload.sub,
+  'restarts': 0,
+} %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">服务入口</p>
+    <p class="eyebrow">服务入口 · SYSTEMD 用户服务</p>
     <h1>DSH Web</h1>
-    <p class="lede">systemd 用户服务 <code>dsh-web.service</code> 的状态、启动令牌与访问地址。令牌每个进程重新生成，只在服务启动时打印一次；已登录的浏览器持 30 天 cookie，不受重启影响。</p>
+    <p class="lede">dsh-web.service 的运行状态、访问入口、启动令牌与版本升级。令牌每个进程重新生成，只在服务启动时打印一次；已登录的浏览器持 30 天 cookie，不受重启影响。</p>
   </div>
   <div class="head-meta">
-    <span class="live-dot" aria-hidden="true"></span>
-    <span>状态来自 systemctl 与 journald</span>
+    <span class="dsh-endpoint">{{ scheme }}://{{ payload.lan_ip or '127.0.0.1' }}:{{ payload.port }}</span>
+    <a class="btn btn-ghost btn-sm" href="/dsh">刷新</a>
   </div>
 </section>
 
@@ -19,83 +31,122 @@
 </div>
 {% endif %}
 
-<div class="card">
-  <div class="card-head">
-    <h2>服务状态</h2>
-    {% if payload.active %}
-    <span class="chip">运行中 · {{ payload.sub }}</span>
-    {% else %}
-    <span class="chip chip-key">未运行 · {{ payload.sub }}</span>
-    {% endif %}
+<section class="card dsh-hero" data-tone="{{ health.tone }}" aria-labelledby="dsh-state-label">
+  <div class="dsh-hero-body">
+    <div class="dsh-state">
+      <span class="dsh-orbit" aria-hidden="true"></span>
+      <div class="dsh-state-text">
+        <p class="dsh-state-line">
+          <span class="dsh-state-label" id="dsh-state-label">{{ health.label }}</span>
+          <span class="dsh-state-sub">{{ payload.sub }}</span>
+        </p>
+        <p class="dsh-state-note">{{ health.note }}</p>
+      </div>
+    </div>
+    <dl class="dsh-metrics">
+      <div><dt>PID</dt><dd class="mono">{{ payload.pid or '—' }}</dd></div>
+      <div><dt>内存</dt><dd class="mono">{{ payload.memory or '—' }}</dd></div>
+      <div><dt>重启次数</dt><dd class="mono{% if health.restarts %} is-warn{% endif %}">{{ payload.restarts }}</dd></div>
+      <div>
+        <dt>端口 {{ payload.port }}</dt>
+        <dd><span class="dsh-flag" data-tone="{{ 'ok' if payload.port_open else ('warn' if probed else 'idle') }}">{{ '监听中' if payload.port_open else ('未监听' if probed else '未检测') }}</span></dd>
+      </div>
+      <div>
+        <dt>开机自启</dt>
+        <dd><span class="dsh-flag" data-tone="{{ 'ok' if payload.enabled else 'idle' }}">{{ '已启用' if payload.enabled else '未启用' }}</span></dd>
+      </div>
+      <div><dt>启动时间</dt><dd>{{ payload.since or '—' }}</dd></div>
+    </dl>
   </div>
-  <dl class="facts-row">
-    <div><dt>PID</dt><dd>{{ payload.pid or '—' }}</dd></div>
-    <div><dt>内存</dt><dd>{{ payload.memory or '—' }}</dd></div>
-    <div><dt>重启次数</dt><dd>{{ payload.restarts }}</dd></div>
-    <div><dt>端口 {{ payload.port }}</dt><dd>{{ '监听中' if payload.port_open else '未监听' }}</dd></div>
-    <div><dt>开机自启</dt><dd>{{ '已启用' if payload.enabled else '未启用' }}</dd></div>
-    <div><dt>启动时间</dt><dd>{{ payload.since or '—' }}</dd></div>
-  </dl>
-</div>
+  <aside class="dsh-actions" aria-labelledby="dsh-actions-title">
+    <p class="dsh-actions-title" id="dsh-actions-title">操作</p>
+    <form method="post" action="/dsh/action" class="dsh-action-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn {{ 'btn-outline' if payload.active else 'btn-primary' }} btn-sm" type="submit"
+              name="action" value="start"{% if payload.active %} disabled{% endif %}>启动</button>
+      <button class="btn {{ 'btn-primary' if payload.active else 'btn-outline' }} btn-sm" type="submit"
+              name="action" value="restart"
+              data-confirm="确认重启 DSH Web？重启会断开当前打开的 DSH 页面；会话保存在磁盘，重连即恢复。">重启</button>
+      <button class="btn btn-danger-ghost btn-sm" type="submit" name="action" value="stop"{% if not payload.active %} disabled{% endif %}>停止</button>
+    </form>
+    <p class="dsh-actions-note">重启会断开当前打开的 DSH 页面；会话保存在磁盘，重连即恢复。</p>
+  </aside>
+</section>
 
-<div class="card" id="dsh-upgrade">
+<section class="card dsh-card" aria-labelledby="dsh-access-title">
   <div class="card-head">
-    <h2>版本升级</h2>
+    <div>
+      <h2 id="dsh-access-title">访问地址</h2>
+      <p class="dsh-card-note">带启动令牌的完整入口，点开即登录。</p>
+    </div>
+    <span class="chip">{{ 'HTTPS' if scheme == 'https' else 'HTTP' }} · {{ payload.port }}</span>
+  </div>
+  {% if payload.urls %}
+  <div class="dsh-url-list">
+    {% for item in payload.urls %}
+    {% set url = item.url if probed else item.url | replace('http://', scheme ~ '://') %}
+    <div class="dsh-url-row">
+      <span class="dsh-url-label">{{ item.label }}</span>
+      <a class="dsh-url mono" href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a>
+      <span class="dsh-url-buttons">
+        <a class="btn btn-outline btn-sm" href="{{ url }}" target="_blank" rel="noopener">打开</a>
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ url }}">复制</button>
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="dsh-hint">cookie 按地址绑定：<code>127.0.0.1</code> 与局域网 IP 各需要换一次令牌。{% if scheme == 'https' %}证书由本机 CA 签发（<code>~/.dsh/tls/ca.crt</code>），新设备首次打开需信任该证书。{% endif %}</p>
+  {% else %}
+  <p class="fact-note">日志里还没有令牌：服务未启动过，或日志已被清理。启动服务后刷新本页。</p>
+  {% endif %}
+</section>
+
+<section class="card dsh-card" id="dsh-upgrade" aria-labelledby="dsh-upgrade-title">
+  <div class="card-head">
+    <div>
+      <h2 id="dsh-upgrade-title">版本升级</h2>
+      <p class="dsh-card-note">npm 全局安装的 @deepseek-ai/dsh；升级完用上方「重启」加载新版本。</p>
+    </div>
     <span class="chip" id="dsh-upgrade-chip">未检查</span>
   </div>
-  <dl class="facts-row">
-    <div><dt>当前版本</dt><dd id="dsh-upgrade-current">{{ payload.version or '未知' }}</dd></div>
-    <div><dt>npm 最新版</dt><dd id="dsh-upgrade-latest">未检查</dd></div>
-  </dl>
-  <p class="fact-note">升级通过 <code>npm install -g @deepseek-ai/dsh@&lt;版本&gt;</code> 完成，不会中断当前 DSH 会话；升级完成后用下方「重启」加载新版本。</p>
+  <div class="dsh-version-rail">
+    <div class="dsh-version">
+      <span class="dsh-version-label">当前安装</span>
+      <span class="dsh-version-value" id="dsh-upgrade-current">{{ payload.version or '未知' }}</span>
+    </div>
+    <span class="dsh-version-arrow" aria-hidden="true">→</span>
+    <div class="dsh-version">
+      <span class="dsh-version-label">npm 最新</span>
+      <span class="dsh-version-value" id="dsh-upgrade-latest">未检查</span>
+    </div>
+  </div>
   <div class="upgrade-actions">
     <input type="hidden" id="dsh-upgrade-csrf" value="{{ csrf_token }}">
     <button class="btn btn-outline btn-sm" type="button" id="dsh-upgrade-check">检查更新</button>
     <button class="btn btn-primary btn-sm" type="button" id="dsh-upgrade-start" disabled>升级 DSH</button>
   </div>
+  <p class="dsh-hint">升级通过 <code>npm install -g @deepseek-ai/dsh@&lt;版本&gt;</code> 完成，不会中断当前 DSH 会话。</p>
   <pre class="log" id="dsh-upgrade-log" hidden></pre>
-</div>
+</section>
 
-<div class="card">
-  <div class="card-head"><h2>启动令牌</h2></div>
+<section class="card dsh-card" aria-labelledby="dsh-token-title">
+  <div class="card-head">
+    <div>
+      <h2 id="dsh-token-title">启动令牌</h2>
+      <p class="dsh-card-note">仅在换新设备或清掉浏览器 cookie 时需要；重启服务令牌会变，已登录的浏览器不受影响。</p>
+    </div>
+  </div>
   {% if payload.token %}
-  <p class="fact-note">仅在换新设备或清掉浏览器 cookie 时需要。重启服务令牌会变，已登录的浏览器不受影响。</p>
-  <div class="baseurl-row">
-    <code class="baseurl-value" id="dsh-token" data-token="{{ payload.token }}" data-masked="••••••••••••">••••••••••••</code>
-    <button class="btn btn-ghost btn-sm" type="button" id="dsh-token-toggle">显示</button>
-    <button class="btn btn-ghost btn-sm" type="button" id="dsh-token-copy">复制</button>
+  <div class="baseurl-row dsh-token-row">
+    <code class="baseurl-value mono" id="dsh-token" data-token="{{ payload.token }}" data-masked="••••••••••••">••••••••••••</code>
+    <span class="dsh-url-buttons">
+      <button class="btn btn-ghost btn-sm" type="button" id="dsh-token-toggle">显示</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="dsh-token-copy">复制</button>
+    </span>
   </div>
   {% else %}
   <p class="fact-note">日志里还没有令牌：服务未启动过，或日志已被清理。启动服务后刷新本页。</p>
   {% endif %}
-</div>
-
-{% if payload.urls %}
-<div class="card">
-  <div class="card-head"><h2>访问地址</h2></div>
-  <div class="baseurl-list">
-    {% for item in payload.urls %}
-    <p class="fact-note">{{ item.label }}</p>
-    <div class="baseurl-row">
-      <a class="baseurl-value" href="{{ item.url }}" target="_blank" rel="noopener">{{ item.url }}</a>
-      <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ item.url }}">复制</button>
-    </div>
-    {% endfor %}
-  </div>
-  <p class="fact-note">cookie 按地址绑定：<code>127.0.0.1</code> 与局域网 IP 各需要换一次令牌。</p>
-</div>
-{% endif %}
-
-<div class="card">
-  <div class="card-head"><h2>操作</h2></div>
-  <p class="fact-note">重启会断开当前打开的 DSH 页面（会话保存在磁盘，重连即恢复）。</p>
-  <form method="post" action="/dsh/action" class="card-actions">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="btn btn-primary btn-sm" type="submit" name="action" value="start">启动</button>
-    <button class="btn btn-outline btn-sm" type="submit" name="action" value="restart"
-            data-confirm="确认重启 DSH Web？重启会断开当前打开的 DSH 页面；会话保存在磁盘，重连即恢复。">重启</button>
-    <button class="btn btn-danger-ghost btn-sm" type="submit" name="action" value="stop">停止</button>
-  </form>
-</div>
+</section>
 {% endblock %}
 {% block scripts %}<script src="/static/dsh.js?v=3"></script>{% endblock %}

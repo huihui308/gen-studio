@@ -353,6 +353,13 @@ web/
 - 接口：`GET /api/dsh/version`（当前 + npm 最新）、`GET /api/dsh/upgrade/state`（任务状态与日志）、`POST /api/dsh/upgrade`（表单 `version` + `csrf_token`），全部要求登录。
 - 环境变量：`GEN_STUDIO_NPM` 指定 npm 可执行文件；`GEN_STUDIO_DSH_PACKAGE_JSON` 指定版本来源（测试用）。
 
+### DSH Web 页面改版（2026-11-25）
+
+- 启动方式改为 HTTPS：unit 里 `dsh-web-run.sh` 用 `--tls-cert/--tls-key` 绑 LAN 地址，入口是 `https://192.168.171.198:3080/`。页面上的访问地址不再写死 `http://`——`dshweb._scheme()` 对 unit 绑定的地址（默认路由 IP，`192.168.171.198`）做一次 TLS 握手（不校验证书），能握手就是 https，否则回退 http；端口没监听时沿用 `DEFAULT_SCHEME = "https"`。探活同样打绑定地址而不是 `127.0.0.1`——dsh 只绑 LAN，回环探测会把健康服务误判成「端口未监听」。改回明文启动只需重启，不用改代码。
+- 页面顺序改为**概览（状态 + 操作）→ 访问地址 → 版本升级 → 启动令牌**：常用操作从页尾搬到首屏右侧，启动/重启的主按钮随运行状态切换，未运行时不显示可点的「停止」。
+- 状态不再是一个中性 chip：`dshweb.health()` 把 `ActiveState/SubState/port_open/NRestarts` 折叠成四档色——绿（running 且端口通）、黄（running 但端口未通，或运行期被自动重启过）、红（`failed`）、灰（主动停机的未运行）。色值沿用 `--success/--warning/--danger`，hero 卡左侧色条、状态圆点、chip 共用同一档 tone。
+- 样式全部限定在 `.dsh-body` 作用域（body class），不动其他页面；不使用内联样式，CSP 仍为 `style-src 'self'`。
+
 ### 运行状态（诚实呈现）
 
 - 每个字段为 `{label, value, available, source, note}`；`available=false` 时

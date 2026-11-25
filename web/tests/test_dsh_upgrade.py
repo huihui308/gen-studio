@@ -22,6 +22,8 @@ PAYLOAD = {
     "memory": "0.4 GB",
     "since": "Wed 2026-11-19 14:00:00 CST",
     "port_open": True,
+    "scheme": "https",
+    "health": {"tone": "ok", "label": "运行中", "note": "3080 端口监听中，入口可用", "restarts": 0},
     "token": None,
     "urls": [],
     "lan_ip": None,

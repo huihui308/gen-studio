@@ -2308,3 +2308,395 @@ body.lightbox-open {
   .gpu-table, .disk-table { min-width: 560px; }
   .status-overview, .table-card { overflow-x: auto; }
 }
+
+/* ------------------------------------------------------------------ DSH page
+   One hero card leads: coloured service state + 操作 on the right, metrics
+   underneath.  Scoped to .dsh-body so the other console pages keep their
+   rhythm. */
+.dsh-body .dsh-endpoint {
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+
+.dsh-body [data-tone="ok"] {
+  --tone: var(--success);
+  --tone-line: var(--success-line);
+  --tone-bg: var(--success-bg);
+}
+
+.dsh-body [data-tone="warn"] {
+  --tone: var(--warning);
+  --tone-line: var(--warning-line);
+  --tone-bg: var(--warning-bg);
+}
+
+.dsh-body [data-tone="error"] {
+  --tone: var(--danger);
+  --tone-line: var(--danger-line);
+  --tone-bg: var(--danger-bg);
+}
+
+.dsh-body [data-tone="idle"] {
+  --tone: var(--muted-2);
+  --tone-line: var(--line-strong);
+  --tone-bg: var(--surface-2);
+}
+
+.dsh-body .dsh-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px;
+  gap: 30px;
+  margin-bottom: 18px;
+  padding: 24px 26px 22px 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(560px 180px at 0% 0%, rgba(63, 127, 191, 0.14), transparent 70%),
+    var(--surface);
+}
+
+.dsh-body .dsh-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--tone, var(--line-strong));
+}
+
+.dsh-body .dsh-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.dsh-body .dsh-orbit {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 3px;
+  border: 1px solid var(--tone-line);
+  border-radius: 50%;
+  background: var(--tone-bg);
+}
+
+.dsh-body .dsh-orbit::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 12px var(--tone);
+}
+
+.dsh-body .dsh-orbit::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--tone);
+  border-radius: 50%;
+  opacity: 0.32;
+}
+
+.dsh-body .dsh-hero[data-tone="ok"] .dsh-orbit::before {
+  animation: dsh-ring 2.8s ease-out infinite;
+}
+
+@keyframes dsh-ring {
+  0% { transform: scale(1); opacity: 0.35; }
+  70% { transform: scale(1.55); opacity: 0; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+.dsh-body .dsh-state-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.dsh-body .dsh-state-label {
+  color: var(--tone, var(--ink));
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.dsh-body .dsh-state-sub {
+  padding: 1px 7px;
+  border: 1px solid var(--tone-line);
+  border-radius: 4px;
+  background: var(--tone-bg);
+  color: var(--tone);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.dsh-body .dsh-state-note {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dsh-body .dsh-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 22px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.dsh-body .dsh-metrics dt {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dsh-body .dsh-metrics dd {
+  margin-top: 3px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dsh-body .dsh-metrics dd.is-warn {
+  color: var(--warning);
+}
+
+.dsh-body .dsh-flag {
+  color: var(--tone, var(--ink-2));
+  font-size: 12.5px;
+}
+
+.dsh-body .dsh-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.dsh-body .dsh-actions-title {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.dsh-body .dsh-action-form {
+  display: grid;
+  gap: 8px;
+}
+
+.dsh-body .dsh-action-form .btn {
+  width: 100%;
+  height: 34px;
+}
+
+/* 当前状态用不上的动作留个虚线位，说明「不是坏了，是现在用不到」 */
+.dsh-body .dsh-action-form .btn:disabled {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--muted-2);
+  opacity: 1;
+}
+
+.dsh-body .dsh-actions-note {
+  margin-top: 2px;
+  color: var(--muted-2);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.dsh-body .dsh-card {
+  margin-bottom: 18px;
+}
+
+.dsh-body .dsh-card-note {
+  margin-top: 5px;
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dsh-body .dsh-url-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.dsh-body .dsh-url-row {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.dsh-body .dsh-url-label {
+  color: var(--muted-2);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+
+.dsh-body .dsh-url {
+  color: var(--ink);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.dsh-body .dsh-url:hover {
+  color: var(--gold-deep);
+  text-decoration: none;
+}
+
+.dsh-body .dsh-url-buttons {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.dsh-body .dsh-hint {
+  margin-top: 14px;
+  color: var(--muted-2);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.dsh-body .dsh-hint code {
+  color: var(--ink-2);
+}
+
+.dsh-body .dsh-version-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+  padding: 15px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.dsh-body .dsh-version {
+  display: grid;
+  gap: 4px;
+}
+
+.dsh-body .dsh-version-label {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dsh-body .dsh-version-value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.dsh-body .dsh-version-arrow {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dsh-body #dsh-upgrade-chip::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.9;
+  vertical-align: 1px;
+}
+
+.dsh-body .dsh-token-row {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .dsh-body .dsh-hero {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  /* 操作 折到 hero 底部：标题 + 按钮一行，说明占满第二行 */
+  .dsh-body .dsh-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  .dsh-body .dsh-action-form {
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: 8px;
+  }
+
+  .dsh-body .dsh-actions-note {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 680px) {
+  .dsh-body .dsh-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dsh-body .dsh-url-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .dsh-body .dsh-version-rail {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .dsh-body .dsh-version-arrow {
+    justify-self: start;
+    transform: rotate(90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-body .dsh-hero[data-tone="ok"] .dsh-orbit::before {
+    animation: none;
+  }
+}
+

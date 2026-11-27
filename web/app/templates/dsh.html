@@ -95,7 +95,10 @@
     </div>
     {% endfor %}
   </div>
-  <p class="dsh-hint">cookie 按地址绑定：<code>127.0.0.1</code> 与局域网 IP 各需要换一次令牌。{% if scheme == 'https' %}证书由本机 CA 签发（<code>~/.dsh/tls/ca.crt</code>），新设备首次打开需信任该证书。{% endif %}</p>
+  <p class="dsh-hint">cookie 按地址绑定：换一个入口（本机 / 局域网 / Tailscale）就要重新点一次令牌。{% if scheme == 'https' %}证书由本机 CA 签发（<code>~/.dsh/tls/ca.crt</code>），新设备首次打开需信任该证书。{% endif %}</p>
+  {% if payload.tailnet %}
+  <p class="dsh-hint">Tailscale 入口是 <code>tailscale serve</code> 把 <code>100.x:{{ payload.port }}</code> 裸转发到 <code>{{ payload.lan_ip }}:{{ payload.port }}</code>：dsh 只绑一个网卡，这个转发没了入口就消失；局域网 IP 变了要同步改转发目标。</p>
+  {% endif %}
   {% else %}
   <p class="fact-note">日志里还没有令牌：服务未启动过，或日志已被清理。启动服务后刷新本页。</p>
   {% endif %}

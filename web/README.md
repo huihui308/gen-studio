@@ -360,6 +360,13 @@ web/
 - 状态不再是一个中性 chip：`dshweb.health()` 把 `ActiveState/SubState/port_open/NRestarts` 折叠成四档色——绿（running 且端口通）、黄（running 但端口未通，或运行期被自动重启过）、红（`failed`）、灰（主动停机的未运行）。色值沿用 `--success/--warning/--danger`，hero 卡左侧色条、状态圆点、chip 共用同一档 tone。
 - 样式全部限定在 `.dsh-body` 作用域（body class），不动其他页面；不使用内联样式，CSP 仍为 `style-src 'self'`。
 
+### DSH Web 的 Tailscale 入口（2026-11-27）
+
+- 访问地址多一条 `Tailscale · 100.87.176.67`：dsh 仍只绑 LAN 地址，tailnet 上能连是因为 `tailscale serve` 把 `100.87.176.67:3080` 裸 TCP 转发到 `192.168.171.198:3080`。
+- 追加条件写在 `dshweb.tailnet_forward_ok()` 里，两条都成立才显示：本机有 `100.64.0.0/10` 地址（`ip -4 -o addr` 解析），且 `tailscale serve status --json` 的 `TCP["3080"].TCPForward` 等于当前绑定地址。转发指向别处（旧 LAN IP、别的服务）就整条不渲染，避免给出点了打不开的入口；`tailscale` 命令不可用时同样静默跳过。
+- 证书 SAN 已补 `IP:100.87.176.67`（2026-11-27 用原 CA 重签 `~/.dsh/tls/server.crt` + `fullchain.pem`，旧目录打包在 `~/.dsh/tls-backup-20261127.tar.gz`）：重启 dsh-web 后两个地址都不再报主机名不匹配。
+- 换网络后 LAN IP 变了：dsh 的绑定地址跟着 `ip route get 1.1.1.1` 走，但 `tailscale serve` 的转发目标是静态的，要重设（`tailscale serve --bg --tcp=3080 tcp://<新IP>:3080`），否则页面上这条会自动消失。
+
 ### 运行状态（诚实呈现）
 
 - 每个字段为 `{label, value, available, source, note}`；`available=false` 时

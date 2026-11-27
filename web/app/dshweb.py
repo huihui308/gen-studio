@@ -7,10 +7,18 @@ Since 2026-11-25 the unit boots dsh with ``--tls-cert/--tls-key`` bound to the
 LAN address, so the console entry is ``https://192.168.171.198:3080/``.  The
 scheme is probed from the live port rather than hard-coded: flipping the unit
 back to plain http needs a restart, not a code change.
+
+A Tailscale entry is listed next to the LAN one when ``tailscale serve``
+forwards raw TCP 3080 onto that same bind address: dsh listens on one concrete
+interface, so ``100.x:3080`` exists only through that forward.  A forward that
+points elsewhere (stale LAN address, another service) is skipped rather than
+rendered as an entry that fails on click.
 """
 
 from __future__ import annotations
 
+import ipaddress
+import json
 import re
 import socket
 import ssl
@@ -18,6 +26,9 @@ import subprocess
 
 UNIT = "dsh-web.service"
 PORT = 3080
+# Tailscale hands out addresses from the CGNAT block; no other local interface
+# uses it, so membership is a dependable "this is the tailnet" test.
+TAILNET_V4 = ipaddress.IPv4Network("100.64.0.0/10")
 DEFAULT_SCHEME = "https"
 TOKEN_RE = re.compile(r"token=([A-Za-z0-9_-]{16,})")
 ACTIONS = {"start", "stop", "restart"}
@@ -96,6 +107,66 @@ def _scheme(port_open: bool, host: str | None = None) -> str:
         return "http"
 
 
+def parse_global_ipv4(output: str) -> list[str]:
+    """IPv4 literals from ``ip -4 -o addr show scope global``, in order."""
+    found: list[str] = []
+    for line in output.splitlines():
+        fields = line.split()
+        if "inet" not in fields:
+            continue
+        try:
+            address = fields[fields.index("inet") + 1].split("/")[0]
+        except IndexError:
+            continue
+        if address not in found:
+            found.append(address)
+    return found
+
+
+def _local_ipv4s() -> list[str]:
+    proc = _run(["ip", "-4", "-o", "addr", "show", "scope", "global"])
+    if proc is None or proc.returncode != 0:
+        return []
+    return parse_global_ipv4(proc.stdout or "")
+
+
+def _tailnet_ips() -> list[str]:
+    """Local Tailscale addresses (100.64.0.0/10); empty when tailscaled is off."""
+    tailnet: list[str] = []
+    for address in _local_ipv4s():
+        try:
+            if ipaddress.IPv4Address(address) in TAILNET_V4:
+                tailnet.append(address)
+        except ValueError:
+            continue
+    return tailnet
+
+
+def _serve_forward() -> str | None:
+    """``host:port`` that ``tailscale serve`` forwards raw TCP on PORT to."""
+    proc = _run(["tailscale", "serve", "status", "--json"], timeout=6.0)
+    if proc is None or proc.returncode != 0:
+        return None
+    try:
+        data = json.loads(proc.stdout or "{}")
+    except ValueError:
+        return None
+    entry = (data.get("TCP") or {}).get(str(PORT)) or {}
+    target = entry.get("TCPForward")
+    return target if isinstance(target, str) and target else None
+
+
+def tailnet_forward_ok(lan_ip: str | None) -> bool:
+    """True when ``tailscale serve`` forwards PORT onto dsh's bind address.
+
+    dsh listens on one concrete interface, so the tailnet address only exists
+    through that forward; a forward aimed at a stale address would render an
+    entry that dies on click, hence the target comparison.
+    """
+    forward = _serve_forward()
+    return bool(forward and lan_ip and forward == f"{lan_ip}:{PORT}")
+
+
 def health(active: bool, sub: str, port_open: bool, restarts: str) -> dict:
     """One status chip's worth of truth: green ok, amber degraded, red failed.
 
@@ -171,11 +242,19 @@ def collect(lan_ip: str | None) -> dict:
     port_open = _port_open(lan_ip)
     scheme = _scheme(port_open, lan_ip)
     urls = []
+    tailnet: list[str] = []
     if token:
         if lan_ip:
             urls.append({
                 "label": f"局域网 · {lan_ip}",
                 "url": f"{scheme}://{lan_ip}:{PORT}/?token={token}",
+            })
+        if tailnet_forward_ok(lan_ip):
+            tailnet = _tailnet_ips()
+        for ip in tailnet:
+            urls.append({
+                "label": f"Tailscale · {ip}",
+                "url": f"{scheme}://{ip}:{PORT}/?token={token}",
             })
         urls.append({
             "label": "本机 · 127.0.0.1",
@@ -195,6 +274,7 @@ def collect(lan_ip: str | None) -> dict:
         "health": health(active, sub, port_open, state.get("NRestarts") or "0"),
         "token": token,
         "urls": urls,
+        "tailnet": tailnet,
         "lan_ip": lan_ip,
         "port": PORT,
     }

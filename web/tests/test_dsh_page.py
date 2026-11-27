@@ -21,8 +21,10 @@ PAYLOAD = {
     "token": TOKEN,
     "urls": [
         {"label": "局域网 · 192.168.171.198", "url": f"https://192.168.171.198:3080/?token={TOKEN}"},
+        {"label": "Tailscale · 100.87.176.67", "url": f"https://100.87.176.67:3080/?token={TOKEN}"},
         {"label": "本机 · 127.0.0.1", "url": f"https://127.0.0.1:3080/?token={TOKEN}"},
     ],
+    "tailnet": ["100.87.176.67"],
     "lan_ip": "192.168.171.198",
     "port": 3080,
 }
@@ -41,7 +43,19 @@ def test_page_shows_full_connection_url(client, monkeypatch):
     assert page.status_code == 200
     assert f"https://127.0.0.1:3080/?token={TOKEN}" in page.text
     assert f"https://192.168.171.198:3080/?token={TOKEN}" in page.text
+    assert f"https://100.87.176.67:3080/?token={TOKEN}" in page.text
+    assert "tailscale serve" in page.text
     assert page.headers["cache-control"] == "no-store"
+
+
+def test_page_omits_the_tailnet_hint_when_no_forward(client, monkeypatch):
+    login(client)
+    payload = {k: v for k, v in PAYLOAD.items() if k != "tailnet"}
+    payload["urls"] = [item for item in PAYLOAD["urls"] if not item["label"].startswith("Tailscale")]
+    monkeypatch.setattr("app.main.dshweb.collect", lambda lan_ip: payload)
+    page = client.get("/dsh")
+    assert "100.87.176.67" not in page.text
+    assert "tailscale serve" not in page.text
 
 
 def test_status_chip_carries_the_health_tone(client, monkeypatch):
@@ -90,16 +104,51 @@ def test_collect_probes_the_scheme_and_builds_https_urls(monkeypatch):
     probed: list[tuple[str, str | None]] = []
     monkeypatch.setattr(dshweb, "_port_open", lambda host=None: probed.append(("port", host)) or True)
     monkeypatch.setattr(dshweb, "_scheme", lambda port_open, host=None: probed.append(("scheme", host)) or "https")
+    monkeypatch.setattr(dshweb, "_serve_forward", lambda: "192.168.171.198:3080")
+    monkeypatch.setattr(dshweb, "_tailnet_ips", lambda: ["100.87.176.67"])
     payload = dshweb.collect("192.168.171.198")
     # dsh binds the LAN address only: probing loopback would lie about both.
     assert probed == [("port", "192.168.171.198"), ("scheme", "192.168.171.198")]
     assert payload["scheme"] == "https"
     assert payload["health"]["tone"] == "ok"
     assert payload["memory"] == "0.4 GB"
+    assert payload["tailnet"] == ["100.87.176.67"]
     assert payload["urls"] == [
         {"label": "局域网 · 192.168.171.198", "url": f"https://192.168.171.198:3080/?token={TOKEN}"},
+        {"label": "Tailscale · 100.87.176.67", "url": f"https://100.87.176.67:3080/?token={TOKEN}"},
         {"label": "本机 · 127.0.0.1", "url": f"https://127.0.0.1:3080/?token={TOKEN}"},
     ]
+
+
+def test_collect_drops_the_tailnet_entry_when_the_forward_points_elsewhere(monkeypatch):
+    monkeypatch.setattr(dshweb, "_show", lambda: {"ActiveState": "active", "SubState": "running"})
+    monkeypatch.setattr(dshweb, "_token", lambda: TOKEN)
+    monkeypatch.setattr(dshweb, "_port_open", lambda host=None: True)
+    monkeypatch.setattr(dshweb, "_scheme", lambda port_open, host=None: "https")
+    monkeypatch.setattr(dshweb, "_tailnet_ips", lambda: ["100.87.176.67"])
+    # A stale LAN address in the forward would click through to a dead port.
+    monkeypatch.setattr(dshweb, "_serve_forward", lambda: "192.168.171.99:3080")
+    payload = dshweb.collect("192.168.171.198")
+    assert payload["tailnet"] == []
+    assert all(not item["label"].startswith("Tailscale") for item in payload["urls"])
+
+
+def test_tailnet_needs_a_forward_pointing_at_the_bind_address(monkeypatch):
+    monkeypatch.setattr(dshweb, "_serve_forward", lambda: "192.168.171.198:3080")
+    assert dshweb.tailnet_forward_ok("192.168.171.198") is True
+    assert dshweb.tailnet_forward_ok(None) is False
+    monkeypatch.setattr(dshweb, "_serve_forward", lambda: None)
+    assert dshweb.tailnet_forward_ok("192.168.171.198") is False
+
+
+def test_parse_global_ipv4_keeps_cgnat_and_skips_headers():
+    output = (
+        "2: enp61s0f0    inet 192.168.171.198/23 brd 192.168.171.255 scope global dynamic enp61s0f0\\       valid_lft 68888sec\n"
+        "53: tailscale0    inet 100.87.176.67/32 scope global tailscale0\\       valid_lft forever\n"
+        "44: docker0    inet 172.31.0.1/24 brd 172.31.0.255 scope global docker0\\       valid_lft forever\n"
+    )
+    assert dshweb.parse_global_ipv4(output) == ["192.168.171.198", "100.87.176.67", "172.31.0.1"]
+    assert dshweb.parse_global_ipv4("") == []
 
 
 def test_restart_button_asks_for_confirmation(client, monkeypatch):

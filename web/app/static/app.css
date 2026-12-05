@@ -2700,3 +2700,238 @@ body.lightbox-open {
   }
 }
 
+
+/* --------------------------------------------------------- MiniMax Code page */
+.mcode-body .mcode-service {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 26px;
+  margin-bottom: 18px;
+  border-left: 3px solid var(--tone, var(--line-strong));
+}
+
+.mcode-body .mcode-service[data-tone="ok"] { --tone: var(--success); }
+.mcode-body .mcode-service[data-tone="warn"] { --tone: var(--warning); }
+.mcode-body .mcode-service[data-tone="error"] { --tone: var(--danger); }
+
+.mcode-state {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.mcode-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--tone, var(--muted));
+}
+
+.mcode-state-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.mcode-state-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mcode-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.mcode-metrics dt {
+  margin-bottom: 3px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mcode-metrics dd {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.mcode-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 22px;
+  border-left: 1px solid var(--line);
+}
+
+.mcode-action-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mcode-token-note {
+  margin: 6px 0 0;
+  color: var(--muted-2);
+  font-size: 11.5px;
+}
+
+.mcode-token {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+.mcode-card-note,
+.mcode-hint {
+  margin: 4px 0 0;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+
+.mcode-add-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.mcode-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mcode-input {
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.mcode-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mcode-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mcode-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mcode-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.mcode-table td.mono {
+  overflow-wrap: anywhere;
+}
+
+.mcode-table tbody tr:hover {
+  background: rgba(63, 127, 191, 0.06);
+}
+
+.mcode-empty {
+  margin: 6px 0 0;
+  color: var(--muted-2);
+  font-size: 13px;
+}
+
+.mcode-jobs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mcode-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mcode-job:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.mcode-job-path {
+  overflow-wrap: anywhere;
+}
+
+.mcode-job-note {
+  grid-column: 1 / -1;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+
+.mcode-job-output {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+}
+
+.mcode-foot {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .mcode-body .mcode-service {
+    grid-template-columns: 1fr;
+  }
+
+  .mcode-actions {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+
+  .mcode-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mcode-add-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

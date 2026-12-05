@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}MiniMax Code{% endblock %}
+{% block body_class %}mcode-body{% endblock %}
+{% block content %}
+{% set service = payload.service %}
+{% set projects = payload.projects %}
+{% set jobs = payload.jobs %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">手机端 · 项目目录 · 服务</p>
+    <h1>MiniMax Code</h1>
+    <p class="lede">这台机器上的 MiniMax Code 工作区。列表来自运行时数据库，只有「开过会话」的目录才会出现在手机 App 与 WebUI 里；新增目录会在这里跑一次初始化会话（约 10 秒），跑完刷新即可看到。</p>
+  </div>
+  <div class="head-meta">
+    <span class="chip">webui :{{ service.port }}</span>
+    <a class="btn btn-ghost btn-sm" href="/mcode">刷新</a>
+  </div>
+</section>
+
+<section class="card mcode-service" data-tone="{{ service.health.tone }}" aria-labelledby="mcode-service-title">
+  <div class="mcode-service-body">
+    <div class="mcode-state">
+      <span class="mcode-dot" aria-hidden="true"></span>
+      <div>
+        <p class="mcode-state-line">
+          <span id="mcode-service-title">{{ service.health.label }}</span>
+          <span class="chip" data-state="{{ service.health.tone }}">{{ service.sub or service.state or '—' }}</span>
+        </p>
+        <p class="mcode-state-note">{{ service.health.note }}</p>
+      </div>
+    </div>
+    <dl class="mcode-metrics">
+      <div><dt>PID</dt><dd class="mono">{{ service.pid or '—' }}</dd></div>
+      <div><dt>内存</dt><dd class="mono">{{ service.memory }}</dd></div>
+      <div><dt>重启次数</dt><dd class="mono">{{ service.restarts }}</dd></div>
+      <div>
+        <dt>端口 {{ service.port }}</dt>
+        <dd><span class="chip" data-state="{{ 'ok' if service.port_open else 'warn' }}">{{ '监听中' if service.port_open else '未监听' }}</span></dd>
+      </div>
+      <div>
+        <dt>开机自启</dt>
+        <dd><span class="chip" data-state="{{ 'ok' if service.enabled else 'idle' }}">{{ '已启用' if service.enabled else '未启用' }}</span></dd>
+      </div>
+      <div><dt>启动时间</dt><dd>{{ service.since or '—' }}</dd></div>
+    </dl>
+  </div>
+  <aside class="mcode-actions" aria-label="服务操作">
+    <form method="post" action="/mcode/action" class="mcode-action-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn {{ 'btn-outline' if service.active else 'btn-primary' }} btn-sm" type="submit"
+              name="action" value="start"{% if service.active %} disabled{% endif %}>启动</button>
+      <button class="btn {{ 'btn-primary' if service.active else 'btn-outline' }} btn-sm" type="submit"
+              name="action" value="restart"
+              data-confirm="重启 mcode-webui？手机端会短暂离线，约 5 秒后自动重连。">重启</button>
+      <button class="btn btn-danger-ghost btn-sm" type="submit" name="action" value="stop"{% if not service.active %} disabled{% endif %}>停止</button>
+    </form>
+    <form method="post" action="/mcode/autostart" class="mcode-action-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if service.enabled %}
+      <button class="btn btn-ghost btn-sm" type="submit" name="action" value="disable">取消开机自启</button>
+      {% else %}
+      <button class="btn btn-outline btn-sm" type="submit" name="action" value="enable"{% if not service.installed %} disabled{% endif %}>设置开机自启</button>
+      {% endif %}
+    </form>
+    {% if service.token %}
+    <p class="mcode-token-note">本机 WebUI 入口（仅本机可开，手机请用 MiniMax App）：</p>
+    <code class="mono mcode-token">http://127.0.0.1:{{ service.port }}/?token={{ service.token }}</code>
+    {% endif %}
+  </aside>
+</section>
+
+<section class="card" aria-labelledby="mcode-add-title">
+  <div class="card-head">
+    <div>
+      <h2 id="mcode-add-title">新增目录</h2>
+      <p class="mcode-card-note">填这台机器上的绝对路径。会跑一次 <code class="mono">mcode exec --cwd</code> 建一个初始化会话，之后目录就出现在手机项目的「最近」里。</p>
+    </div>
+  </div>
+  <form method="post" action="/mcode/add" class="mcode-add-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="mcode-field">
+      <span>目录路径</span>
+      <input class="mcode-input mono" type="text" name="dir" required
+             placeholder="/mnt/sdb1/agent/my-project" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="btn btn-primary" type="submit">添加目录</button>
+  </form>
+  <p class="mcode-hint">目录不存在会被拒绝；已经是项目、或正在添加中的目录不会重复跑。</p>
+</section>
+
+<section class="card" aria-labelledby="mcode-projects-title">
+  <div class="card-head">
+    <div>
+      <h2 id="mcode-projects-title">项目目录 <span class="mcode-count">{{ projects|length }}</span></h2>
+      <p class="mcode-card-note">会话数大于 0 的目录才会显示；手机上看到的列表与此一致。</p>
+    </div>
+  </div>
+  {% if projects %}
+  <table class="field-table mcode-table">
+    <thead>
+      <tr><th>目录</th><th class="num">会话</th><th>最近活动</th></tr>
+    </thead>
+    <tbody id="mcode-project-rows">
+      {% for project in projects %}
+      <tr>
+        <td class="mono">{{ project.path }}</td>
+        <td class="num">{{ project.sessions }}</td>
+        <td>{{ project.last }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="mcode-empty">还没有项目。先在上面添加一个目录。</p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="mcode-jobs-title" id="mcode-jobs"{% if not jobs %} hidden{% endif %}>
+  <div class="card-head">
+    <div>
+      <h2 id="mcode-jobs-title">最近任务</h2>
+      <p class="mcode-card-note">只保留本次进程内的记录，重启控制台后清空。</p>
+    </div>
+  </div>
+  <ul class="mcode-jobs" id="mcode-jobs-list">
+    {% for job in jobs %}
+    <li class="mcode-job" data-job-id="{{ job.id }}">
+      <span class="mcode-job-path mono">{{ job.path }}</span>
+      <span class="chip" data-state="{{ 'ok' if job.status == 'ok' else ('error' if job.status == 'error' else 'warn') }}">{{ {'queued': '排队中', 'running': '运行中', 'ok': '已添加', 'error': '失败'}.get(job.status, job.status) }}</span>
+      <span class="mcode-job-note">{{ job.note or job.stage or '' }}{% if job.finished_at %} · {{ job.finished_at }}{% endif %}</span>
+      {% if job.status == 'error' and job.error %}
+      <pre class="mcode-job-output">{{ job.error }}</pre>
+      {% elif job.status == 'ok' and job.output and job.output != 'ok' %}
+      <pre class="mcode-job-output">{{ job.output }}</pre>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<div class="mcode-foot mono" data-mcode-page
+     data-mcode-bin="{{ payload.mcode_bin }}" data-mcode-db="{{ payload.db_path }}"></div>
+{% endblock %}
+{% block scripts %}<script src="/static/mcode.js?v=1"></script>{% endblock %}

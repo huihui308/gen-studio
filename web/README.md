@@ -10,7 +10,7 @@
 （保存后需重启，见下文）。每个模型另有独立的**模型访问地址**（`127.0.0.1` /
 `0.0.0.0`），决定该模型进程自身监听在回环还是所有网卡；默认回环。
 
-导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、密码设置）。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
+导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、MiniMax、密码设置）。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
 
 > 前 5 项为最初约定的范围；视频 / 图像生成页是后续按要求新增的页面，不改变前 5 项行为。
 > 这里**没有**作品画廊、生成历史列表、用户注册、模型下载或公网暴露入口；控制台
@@ -366,6 +366,15 @@ web/
 - 追加条件写在 `dshweb.tailnet_forward_ok()` 里，两条都成立才显示：本机有 `100.64.0.0/10` 地址（`ip -4 -o addr` 解析），且 `tailscale serve status --json` 的 `TCP["3080"].TCPForward` 等于当前绑定地址。转发指向别处（旧 LAN IP、别的服务）就整条不渲染，避免给出点了打不开的入口；`tailscale` 命令不可用时同样静默跳过。
 - 证书 SAN 已补 `IP:100.87.176.67`（2026-11-27 用原 CA 重签 `~/.dsh/tls/server.crt` + `fullchain.pem`，旧目录打包在 `~/.dsh/tls-backup-20261127.tar.gz`）：重启 dsh-web 后两个地址都不再报主机名不匹配。
 - 换网络后 LAN IP 变了：dsh 的绑定地址跟着 `ip route get 1.1.1.1` 走，但 `tailscale serve` 的转发目标是静态的，要重设（`tailscale serve --bg --tcp=3080 tcp://<新IP>:3080`），否则页面上这条会自动消失。
+
+### MiniMax Code（2026-12-04）
+
+`/mcode` 把 MiniMax Code 的项目目录和服务搬进控制台，省掉手工跑命令：
+
+- **项目列表**读 `~/.minimax/v2/sqlite/runtime-state.sqlite` 的 `local_runtime_projects`，只显示 `session_count > 0` 的目录（App 侧也是这个规则，0 会话的目录不出现）。
+- **新增目录**：POST `/mcode/add` 校验绝对路径 → 后台线程跑一次 `mcode exec --cwd <dir> "只回复 ok，不要执行任何操作"`（首次约 10 秒；会话数变 1 后目录才进列表）→ 页面轮询 `/api/mcode/state`，完成后自动刷新。目录不存在、已是项目、正在添加中都会被拒绝。
+- **服务卡片**管 `mcode-webui.service`（systemd user unit）：启动 / 重启 / 停止 + 开机自启开关；PID、内存、重启次数、2233 端口、journald 里的本机 WebUI 令牌都从 `systemctl --user show` 与 journal 读，做法与 DSH 页一致。
+- **注意**：`mcode-webui` 只绑 `127.0.0.1:2233`，手机 App 走云端 relay（`agent-stream.minimax.cn`）+ 常驻的 `minimax-code app-server`，不直连局域网。
 
 ### 运行状态（诚实呈现）
 

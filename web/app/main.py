@@ -73,6 +73,7 @@ from .modelaccess import ModelAccessError, ModelAccessStore
 from .status import StatusCollector
 from . import dshweb
 from . import dshupgrade
+from . import mcode
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -898,6 +899,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return _redirect("/dsh", error=str(exc))
         labels = {"start": "已启动", "stop": "已停止", "restart": "已重启"}
         return _redirect("/dsh", notice=labels.get(action, "操作完成"))
+
+    @app.get("/mcode", response_class=HTMLResponse)
+    async def mcode_page(request: Request):
+        session = require_user(request)
+        payload = mcode.collect()
+        response = render(request, "mcode.html", session=session, active="mcode", payload=payload)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/mcode/state")
+    async def api_mcode_state(request: Request):
+        require_user(request)
+        return JSONResponse(mcode.collect())
+
+    @app.post("/mcode/action")
+    async def mcode_action(request: Request, action: str = Form(""), csrf_token: str = Form("")):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/mcode", error="会话校验失败，请刷新页面后重试")
+        try:
+            mcode.control(action)
+        except (ValueError, RuntimeError) as exc:
+            return _redirect("/mcode", error=str(exc))
+        labels = {"start": "已启动", "stop": "已停止", "restart": "已重启"}
+        return _redirect("/mcode", notice=labels.get(action, "操作完成"))
+
+    @app.post("/mcode/autostart")
+    async def mcode_autostart(request: Request, action: str = Form(""), csrf_token: str = Form("")):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/mcode", error="会话校验失败，请刷新页面后重试")
+        try:
+            mcode.set_autostart(action)
+        except (ValueError, RuntimeError) as exc:
+            return _redirect("/mcode", error=str(exc))
+        notice = "已设为开机自启" if action == "enable" else "已取消开机自启"
+        return _redirect("/mcode", notice=notice)
+
+    @app.post("/mcode/add")
+    async def mcode_add(request: Request, dir: str = Form(""), csrf_token: str = Form("")):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/mcode", error="会话校验失败，请刷新页面后重试")
+        try:
+            job = mcode.start_add(dir)
+        except ValueError as exc:
+            return _redirect("/mcode", error=str(exc))
+        return _redirect("/mcode", notice=f"开始添加 {job['path']}，完成后自动刷新")
 
     @app.get("/password", response_class=HTMLResponse)
     async def password_page(request: Request):

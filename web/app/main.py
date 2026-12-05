@@ -852,6 +852,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    @app.get("/api/dsh/state")
+    async def api_dsh_state(request: Request):
+        """Just enough for an open /dsh page to refresh its entry links.
+
+        ``systemctl restart`` returns before dsh prints the new token (Type=simple),
+        so the page that comes back from the redirect still names the previous
+        process's token.  The page polls this until the token changes.
+        """
+        require_user(request)
+        payload = await run_in_threadpool(dshweb.collect, _lan_ip())
+        response = JSONResponse({
+            "token": payload["token"],
+            "urls": payload["urls"],
+            "active": payload["active"],
+            "port_open": payload["port_open"],
+        })
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/api/dsh/version")
     async def api_dsh_version(request: Request):
         require_user(request)

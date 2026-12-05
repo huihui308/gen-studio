@@ -233,7 +233,12 @@ def _memory(raw: str) -> str | None:
 
 
 def collect(lan_ip: str | None) -> dict:
-    """One page's worth of facts; never raises on a missing unit."""
+    """One page's worth of facts; never raises on a missing unit.
+
+    Every entry in ``urls`` carries a ``kind`` (``lan`` / ``tailnet:<ip>`` /
+    ``loopback``) so the page can rewrite the right link after a restart
+    without trusting the row order.
+    """
     state = _show()
     token = _token()
     pid = state.get("MainPID")
@@ -246,6 +251,7 @@ def collect(lan_ip: str | None) -> dict:
     if token:
         if lan_ip:
             urls.append({
+                "kind": "lan",
                 "label": f"局域网 · {lan_ip}",
                 "url": f"{scheme}://{lan_ip}:{PORT}/?token={token}",
             })
@@ -253,10 +259,12 @@ def collect(lan_ip: str | None) -> dict:
             tailnet = _tailnet_ips()
         for ip in tailnet:
             urls.append({
+                "kind": f"tailnet:{ip}",
                 "label": f"Tailscale · {ip}",
                 "url": f"{scheme}://{ip}:{PORT}/?token={token}",
             })
         urls.append({
+            "kind": "loopback",
             "label": "本机 · 127.0.0.1",
             "url": f"{scheme}://127.0.0.1:{PORT}/?token={token}",
         })

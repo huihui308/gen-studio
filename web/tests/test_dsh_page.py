@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from conftest import csrf_token, login
 from app import dshweb
 
@@ -20,9 +22,21 @@ PAYLOAD = {
     "health": {"tone": "ok", "label": "运行中", "note": "3080 端口监听中，入口可用", "restarts": 0},
     "token": TOKEN,
     "urls": [
-        {"label": "局域网 · 192.168.171.198", "url": f"https://192.168.171.198:3080/?token={TOKEN}"},
-        {"label": "Tailscale · 100.87.176.67", "url": f"https://100.87.176.67:3080/?token={TOKEN}"},
-        {"label": "本机 · 127.0.0.1", "url": f"https://127.0.0.1:3080/?token={TOKEN}"},
+        {
+            "kind": "lan",
+            "label": "局域网 · 192.168.171.198",
+            "url": f"https://192.168.171.198:3080/?token={TOKEN}",
+        },
+        {
+            "kind": "tailnet:100.87.176.67",
+            "label": "Tailscale · 100.87.176.67",
+            "url": f"https://100.87.176.67:3080/?token={TOKEN}",
+        },
+        {
+            "kind": "loopback",
+            "label": "本机 · 127.0.0.1",
+            "url": f"https://127.0.0.1:3080/?token={TOKEN}",
+        },
     ],
     "tailnet": ["100.87.176.67"],
     "lan_ip": "192.168.171.198",
@@ -114,9 +128,21 @@ def test_collect_probes_the_scheme_and_builds_https_urls(monkeypatch):
     assert payload["memory"] == "0.4 GB"
     assert payload["tailnet"] == ["100.87.176.67"]
     assert payload["urls"] == [
-        {"label": "局域网 · 192.168.171.198", "url": f"https://192.168.171.198:3080/?token={TOKEN}"},
-        {"label": "Tailscale · 100.87.176.67", "url": f"https://100.87.176.67:3080/?token={TOKEN}"},
-        {"label": "本机 · 127.0.0.1", "url": f"https://127.0.0.1:3080/?token={TOKEN}"},
+        {
+            "kind": "lan",
+            "label": "局域网 · 192.168.171.198",
+            "url": f"https://192.168.171.198:3080/?token={TOKEN}",
+        },
+        {
+            "kind": "tailnet:100.87.176.67",
+            "label": "Tailscale · 100.87.176.67",
+            "url": f"https://100.87.176.67:3080/?token={TOKEN}",
+        },
+        {
+            "kind": "loopback",
+            "label": "本机 · 127.0.0.1",
+            "url": f"https://127.0.0.1:3080/?token={TOKEN}",
+        },
     ]
 
 
@@ -173,3 +199,52 @@ def test_unknown_action_redirects_with_error(client, monkeypatch):
     assert response.status_code == 303
     assert "/dsh" in response.headers["location"]
     assert "error=" in response.headers["location"]
+
+
+def test_page_watches_for_the_new_token_right_after_a_restart(client, monkeypatch):
+    """A restart returns before dsh prints its token: the page must self-refresh."""
+    login(client)
+    monkeypatch.setattr("app.main.dshweb.collect", lambda lan_ip: dict(PAYLOAD))
+    page = client.get("/dsh?notice=已重启")
+    assert page.status_code == 200
+    assert 'data-dsh-watch="1"' in page.text
+    assert f'data-dsh-token="{TOKEN}"' in page.text
+    assert 'data-dsh-row="lan"' in page.text
+
+    # A steady page has nothing to update, so it does not poll at all.
+    assert 'data-dsh-watch="1"' not in client.get("/dsh").text
+
+    # Nor does a page whose port is closed: links are dead until it comes up.
+    down = dict(PAYLOAD)
+    down["port_open"] = False
+    monkeypatch.setattr("app.main.dshweb.collect", lambda lan_ip: down)
+    assert 'data-dsh-watch="1"' in client.get("/dsh").text
+
+
+def test_state_endpoint_returns_the_stored_token(client, monkeypatch):
+    login(client)
+    monkeypatch.setattr("app.main.dshweb.collect", lambda lan_ip: dict(PAYLOAD))
+    response = client.get("/api/dsh/state")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    state = response.json()
+    assert state["token"] == TOKEN
+    assert state["active"] is True
+    assert state["port_open"] is True
+    assert [item["kind"] for item in state["urls"]] == [
+        "lan",
+        "tailnet:100.87.176.67",
+        "loopback",
+    ]
+
+
+def test_state_endpoint_requires_login(client):
+    # API paths answer 401 instead of bouncing to the login form.
+    assert client.get("/api/dsh/state", follow_redirects=False).status_code == 401
+
+
+def test_page_script_rewrites_the_links_from_the_state_endpoint():
+    script = Path("app/static/dsh.js").read_text(encoding="utf-8")
+    assert '"/api/dsh/state"' in script
+    assert "data-dsh-row" in script
+    assert "data-copy-url" in script

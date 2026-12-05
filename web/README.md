@@ -367,6 +367,12 @@ web/
 - 证书 SAN 已补 `IP:100.87.176.67`（2026-11-27 用原 CA 重签 `~/.dsh/tls/server.crt` + `fullchain.pem`，旧目录打包在 `~/.dsh/tls-backup-20261127.tar.gz`）：重启 dsh-web 后两个地址都不再报主机名不匹配。
 - 换网络后 LAN IP 变了：dsh 的绑定地址跟着 `ip route get 1.1.1.1` 走，但 `tailscale serve` 的转发目标是静态的，要重设（`tailscale serve --bg --tcp=3080 tcp://<新IP>:3080`），否则页面上这条会自动消失。
 
+### 重启后访问地址就地更新（2026-12-05）
+
+- 故障：点「重启」后 `systemctl --user restart` 立即返回，dsh（Type=simple）要再过约 10 秒才把新令牌打进 journal。`dshweb._token()` 在这段窗口里读到的是上一个进程的令牌，于是跳转回来的 `/dsh` 三条入口全带旧令牌（点开 401），看起来就是「重启了但链接没更新」。
+- 修法：`collect()` 给每条 url 加 `kind`（`lan` / `tailnet:<ip>` / `loopback`），新增 `GET /api/dsh/state`（登录可见，`no-store`）返回当前令牌与 urls；页面在 `notice` 为已启动/已重启、或 `port_open` 为假时渲染 `data-dsh-watch="1"`，`dsh.js` 每 2 秒拉一次该接口，令牌一变就把对应行的 `<a>` 文本、href 和「复制」按钮的 `data-copy-url` 就地改写（最多 20 次、约 40 秒）。稳态页面不轮询。
+- 测试：`tests/test_dsh_page.py` 覆盖 `kind`、watch 标记、`/api/dsh/state` 内容与登录保护。改动只涉及控制台进程，`systemctl --user restart gen-studio.service` 生效，不需要动 dsh-web。
+
 ### MiniMax Code（2026-12-04）
 
 `/mcode` 把 MiniMax Code 的项目目录和服务搬进控制台，省掉手工跑命令：

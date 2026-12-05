@@ -82,14 +82,20 @@
     <span class="chip">{{ 'HTTPS' if scheme == 'https' else 'HTTP' }} · {{ payload.port }}</span>
   </div>
   {% if payload.urls %}
-  <div class="dsh-url-list">
+  {#
+    A restart returns before dsh prints its token, so the page rendered right
+    after a 已启动/已重启 (or while the port is still closed) names the previous
+    token.  dsh.js then polls /api/dsh/state and rewrites these rows in place.
+  #}
+  <div class="dsh-url-list" data-dsh-token="{{ payload.token or '' }}"
+       {%- if notice in ['已启动', '已重启'] or not payload.port_open %} data-dsh-watch="1"{% endif %}>
     {% for item in payload.urls %}
     {% set url = item.url if probed else item.url | replace('http://', scheme ~ '://') %}
-    <div class="dsh-url-row">
+    <div class="dsh-url-row" data-dsh-row="{{ item.kind or loop.index0 }}">
       <span class="dsh-url-label">{{ item.label }}</span>
       <a class="dsh-url mono" href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a>
       <span class="dsh-url-buttons">
-        <a class="btn btn-outline btn-sm" href="{{ url }}" target="_blank" rel="noopener">打开</a>
+        <a class="btn btn-outline btn-sm" href="{{ url }}" target="_blank" rel="noopener" data-dsh-open>打开</a>
         <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ url }}">复制</button>
       </span>
     </div>

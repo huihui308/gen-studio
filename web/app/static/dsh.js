@@ -250,5 +250,49 @@
     });
   });
 
+  // 启动/重启后返回的页面仍带着上一个进程的令牌（systemctl 在 dsh 打印新令牌
+  // 之前就返回了），三条入口链接因而是死的。轮询 /api/dsh/state，令牌一变就地改写。
+  const urlList = document.querySelector("[data-dsh-token]");
+  if (urlList && urlList.dataset.dshWatch === "1") {
+    const rendered = urlList.dataset.dshToken || "";
+    const applyUrls = (urls) => {
+      for (const item of urls) {
+        const row = urlList.querySelector(`[data-dsh-row="${item.kind}"]`);
+        if (!row) continue;
+        const link = row.querySelector("a.dsh-url");
+        const open = row.querySelector("[data-dsh-open]");
+        const copy = row.querySelector("[data-copy-url]");
+        if (link) {
+          link.href = item.url;
+          link.textContent = item.url;
+        }
+        if (open) open.href = item.url;
+        if (copy) copy.dataset.copyUrl = item.url;
+      }
+    };
+    let attempts = 0;
+    const timer = window.setInterval(async () => {
+      attempts += 1;
+      if (attempts > 20) {
+        clearInterval(timer);
+        return;
+      }
+      try {
+        const response = await fetch("/api/dsh/state", {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const state = await response.json();
+        if (!state.token || state.token === rendered) return;
+        clearInterval(timer);
+        applyUrls(Array.isArray(state.urls) ? state.urls : []);
+        urlList.dataset.dshToken = state.token;
+      } catch (error) {
+        /* 网络抖动时保持静默，下一轮再试 */
+      }
+    }, 2000);
+  }
+
   checkVersion();
 })();

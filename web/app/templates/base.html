@@ -41,6 +41,13 @@
       <main class="page" id="main">
         {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
         {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+        <div class="console-actions">
+          {% block head_actions %}{% endblock %}
+          <span class="user-chip">
+            <span class="avatar" aria-hidden="true">{{ username[:2] | upper }}</span>
+            <span class="user-name">{{ username }}</span>
+          </span>
+        </div>
         {% block content %}{% endblock %}
       </main>
       <footer class="footer">

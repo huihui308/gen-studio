@@ -923,3 +923,16 @@ def test_sidebar_is_icon_rail_with_hidden_labels(client):
     assert ".console-sidebar" in css
     assert ".console-sidebar { display: none; }" not in css
     assert ".console-sidebar{display:none}" not in css.replace(" ", "")
+
+
+def test_page_carries_global_action_cluster(client):
+    login(client)
+    page = client.get("/control")
+    assert 'class="console-actions"' in page.text
+    assert 'class="avatar"' in page.text
+    assert ">AD</span>" in page.text
+    assert '<span class="user-name">admin</span>' in page.text
+
+    css = client.get("/static/app.css").text
+    assert "--actions-w: 300px" in css
+    assert "max-width: 1150px" in css

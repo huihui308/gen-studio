@@ -875,19 +875,17 @@ def test_model_access_store_invalid_file_falls_back(tmp_path):
     assert store.error is not None
 
 
-def test_status_page_uses_model_tabs(client):
+def test_status_page_shows_all_models_without_tabs(client):
     login(client)
     page = client.get("/status")
     assert page.status_code == 200
-    assert 'role="tablist"' in page.text
-    assert 'data-status-tab="minimax-h3"' in page.text
-    assert 'data-status-tab="qwen-image2.0"' in page.text
-    assert 'id="status-panel-minimax-h3"' in page.text
-    assert 'id="status-panel-qwen-image2.0"' in page.text
-    # The first panel is selected on first render; the second is hidden.
-    assert page.text.count('role="tabpanel"') == 2
-    assert page.text.count(" data-model-panel=") == 2
-    assert page.text.count(" hidden") == 1
+    assert 'role="tablist"' not in page.text
+    assert "data-status-tab=" not in page.text
+    assert 'class="card status-model-summary"' in page.text
+    assert page.text.count('class="card status-model-summary"') == 2
+    assert 'id="status-model-minimax-h3"' in page.text
+    assert 'id="status-model-qwen-image2.0"' in page.text
+    assert page.text.count("完整运行指标与日志") == 2
 
 
 # ---------------------------------------------------------------- branding

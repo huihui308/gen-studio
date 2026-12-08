@@ -1,13 +1,49 @@
-"""The merged status page: device KPIs, gauges and model details in one view."""
+"""The health-first status page and its collapsed diagnostic sections."""
 
 import time
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 
 from fastapi.testclient import TestClient
 
 from app import status as status_module
 from app.manager import Detection
 from conftest import FakeProbe, Gpu, csrf_token, login
+
+
+class _DetailsParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.details = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "details":
+            return
+        attributes = dict(attrs)
+        detail = {
+            "classes": set((attributes.get("class") or "").split()),
+            "open": "open" in attributes,
+            "text": [],
+        }
+        self.details.append(detail)
+        self.stack.append(detail)
+
+    def handle_endtag(self, tag):
+        if tag == "details" and self.stack:
+            self.stack.pop()
+
+    def handle_data(self, data):
+        for detail in self.stack:
+            detail["text"].append(data)
+
+
+def _details(html):
+    parser = _DetailsParser()
+    parser.feed(html)
+    for detail in parser.details:
+        detail["text"] = " ".join(detail["text"])
+    return parser.details
 
 
 def fake_detection(model_id="qwen-image2.0", *, port_open=True, managed=True,
@@ -86,22 +122,24 @@ def test_overview_redirects_to_status(client):
     assert partial.headers["location"] == "/status"
 
 
-def test_status_page_renders_merged_dashboard(client):
+def test_status_page_renders_health_first_dashboard(client):
     login(client)
     page = client.get("/status")
     assert page.status_code == 200
     assert "<h1>运行状态</h1>" in page.text
     assert "设备服务后台" in page.text
-    assert "设备仪表" in page.text
-    assert "核心服务" in page.text
-    assert "资源占用" in page.text
-    assert "最近活动" in page.text
+    assert "设备运行正常" in page.text
+    assert "模型服务" in page.text
+    assert "MiniMax H3" in page.text
+    assert "Qwen-Image-2.1-Turbo" in page.text
     assert "运行中的模型" in page.text
     assert "GPU 平均利用率" in page.text
     assert "内存使用率" in page.text
     assert "磁盘最高占用" in page.text
+    assert "最近活动" not in page.text
     assert page.text.count('class="gauge-card"') == 4
-    assert page.text.count("data-status-tab=") == 2
+    assert page.text.count("data-status-tab=") == 0
+    assert page.text.count("完整运行指标与日志") == 2
     assert "/static/status.js" in page.text
     assert "/static/overview.js" not in page.text
     assert 'id="status-root"' in page.text
@@ -115,7 +153,23 @@ def test_status_partial_is_body_only_and_has_dashboard(client):
     assert page.status_code == 200
     assert "<html" not in page.text
     assert "运行中的模型" in page.text
-    assert "运行指标" in page.text
+    assert "完整运行指标与日志" in page.text
+    assert "资源与诊断" in page.text
+
+
+def test_status_page_keeps_secondary_details_collapsed(client):
+    login(client)
+    page = client.get("/status")
+    details = _details(page.text)
+    model_details = [item for item in details if "status-model-details" in item["classes"]]
+    resource_details = [item for item in details if "status-resource-details" in item["classes"]]
+
+    assert len(model_details) == 2
+    assert len(resource_details) == 1
+    assert all(item["open"] is False for item in model_details)
+    assert resource_details[0]["open"] is False
+    assert all("运行指标" in item["text"] and "最近日志" in item["text"] for item in model_details)
+    assert all(label in resource_details[0]["text"] for label in ("设备仪表盘", "磁盘空间", "显卡概览"))
 
 
 def test_status_marks_unavailable_gpu(make_app):
@@ -212,42 +266,35 @@ def test_status_header_lives_inside_status_root_but_actions_do_not(client):
     assert "<html" not in partial
 
 
-def test_status_header_renders_greeting_and_health(client):
+def test_status_header_renders_health_summary_without_greeting(client):
     login(client)
     page = client.get("/status")
     assert page.status_code == 200
-    assert any(greeting in page.text for greeting in ("早上好", "下午好", "晚上好"))
-    assert "全部服务正常" in page.text
+    assert "设备运行正常" in page.text
     assert "个服务需要关注" not in page.text
+    assert not any(greeting in page.text for greeting in ("早上好", "下午好", "晚上好"))
 
 
-def test_status_page_uses_two_column_layout_with_single_column_left(client):
+def test_status_page_orders_health_before_collapsed_diagnostics(client):
     login(client)
     text = client.get("/status").text
 
+    markers = [
+        "status-health-hero",
+        "status-compact-metrics",
+        "status-model-grid",
+        "status-resource-details",
+    ]
     order = [
         text.index(marker)
-        for marker in (
-            'class="kpi-row"',
-            "磁盘空间",
-            "设备仪表盘",
-            "核心服务",
-            "显卡概览",
-        )
+        for marker in markers
     ]
     assert order == sorted(order)
-
-    side_at = text.index('class="status-side"')
-    assert text.index("资源占用") > side_at
-    assert text.index("最近活动") > side_at
-    assert 'class="status-main"' in text
-
-    css = client.get("/static/app.css").text
-    assert ".left-stack" not in css
-    assert ".bottom-grid" not in css
-    assert "minmax(0,1fr)310px" in css.replace(" ", "")
+    assert 'class="status-main"' not in text
+    assert 'class="status-side"' not in text
+    assert 'class="status-tabs"' not in text
 
     partial = client.get("/status/partial")
     assert "<html" not in partial.text
     assert 'id="status-root"' not in partial.text
-    assert "资源占用" in partial.text and "磁盘空间" in partial.text
+    assert "资源与诊断" in partial.text and "磁盘空间" in partial.text

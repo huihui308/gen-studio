@@ -345,7 +345,7 @@ control / generate / image / apikeys / dsh / opencode / password / mcode
 | `web/app/static/app.css` | 窄轨、操作簇、状态页网格、响应式；删除 `.nav-sep` 样式 |
 | `web/app/static/status.js` | `#refresh-now` 手动刷新（约 6 行） |
 | `web/app/main.py` | `status_payload()` 增加 `greeting` / `attention` / `sync_ago` |
-| 测试 | **不改** |
+| 测试 | **既有断言一条不改**；只允许新增测试函数 |
 
 ## 留给实现者的事项
 

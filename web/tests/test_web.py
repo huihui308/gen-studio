@@ -946,3 +946,9 @@ def test_shell_carries_theme_toggle_and_loader(client):
     assert 'aria-label="切换至深色主题"' in page.text
     assert '<script src="/static/theme.js"></script>' in page.text
     assert client.get("/static/theme.js").status_code == 200
+
+
+def test_sidebar_brand_overrides_do_not_leak_to_login(client):
+    css = client.get("/static/app.css").text
+    assert ".console-sidebar .brand-name {" in css
+    assert ".console-sidebar .brand-sub {" in css

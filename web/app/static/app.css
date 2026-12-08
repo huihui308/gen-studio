@@ -194,15 +194,12 @@ a:hover {
 }
 
 .brand {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 30px;
+  gap: 12px;
   color: #fff;
   text-decoration: none;
   flex-shrink: 0;
-  text-align: center;
 }
 
 .brand:hover {
@@ -234,18 +231,40 @@ a:hover {
 .brand-text {
   display: flex;
   flex-direction: column;
-  align-items: center;
   line-height: 1.2;
 }
 
 .brand-name {
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.brand-sub {
+  font-size: 10.5px;
+  color: #c4ddd4;
+  letter-spacing: 0.16em;
+}
+
+.console-sidebar .brand {
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 30px;
+  text-align: center;
+}
+
+.console-sidebar .brand-text {
+  align-items: center;
+}
+
+.console-sidebar .brand-name {
+  font-size: 10px;
   letter-spacing: 0.04em;
   text-transform: none;
 }
 
-.brand-sub {
+.console-sidebar .brand-sub {
   display: none;
 }
 

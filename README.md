@@ -210,7 +210,7 @@ All sizes fit; peak VRAM stays pinned at ~11.7/12 GiB because ComfyUI streams qu
 
 ## device console
 
-`web/` is the **device console** for this machine: a FastAPI + Jinja2 app (no frontend build step) bound to `127.0.0.1:8090` by default. Login lands on the merged run-status page (`/status`), which reads CPU, memory, both GPUs and physical disks alongside the two model units; the rest of the navigation is grouped as Control / Generate / System. Its original scope is five operational requirements; three pages were added later (H3 video, Qwen-Image pictures, API Keys):
+`web/` is the **device console** for this machine: a FastAPI + Jinja2 app (no frontend build step) bound to `127.0.0.1:8090` by default. Login lands on the merged run-status page (`/status`), which reads CPU, memory, both GPUs and physical disks alongside the two model units; the rest of the navigation is grouped as Control / Generate / System. Its original scope is five operational requirements; later additions cover H3 video, Qwen-Image pictures, API Keys, and OpenCode:
 
 **Run status (default landing page)** — `/status` combines four KPI tiles (models running `n / 2`, average GPU utilisation, memory usage, fullest physical disk), the CPU/memory/per-GPU gauge cluster, GPU and disk tables, and the per-model tabs with runtime fields and recent logs. It polls `/status/partial` every 5 seconds; the JSON payload gained a `kpi` block. "Running" counts only models with a known owner and an open port. `/overview` and `/overview/partial` are kept as 303 redirects to `/status`. Expired sessions during polling redirect the whole page to login.
 

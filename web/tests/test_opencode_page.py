@@ -66,6 +66,9 @@ def test_page_renders_sheet_controls_and_navigation(client, monkeypatch):
     assert 'data-opencode-tab="upgrade"' in page.text
     assert "http://100.87.176.67:4096" in page.text
     assert 'data-password="fixed-test-secret"' in page.text
+    assert 'action="/opencode/password"' in page.text
+    assert "保存固定密码" in page.text
+    assert "随机重置密码" in page.text
     assert "2.4.5" in page.text
     assert "检查更新" in page.text
     assert "升级并重启" in page.text
@@ -157,6 +160,52 @@ def test_autostart_and_password_reset_routes(client, monkeypatch):
     assert autostart.status_code == 303
     assert reset.status_code == 303
     assert [item[0] for item in calls] == ["autostart", "reset"]
+
+
+def test_fixed_password_route_requires_matching_secret(client, monkeypatch):
+    login(client)
+    patch_page(client, monkeypatch)
+    token = csrf_token(client, "/opencode")
+    calls: list[tuple] = []
+    monkeypatch.setattr(
+        "app.main.opencode_service.set_password",
+        lambda env_file, password: calls.append((env_file, password)),
+    )
+
+    mismatch = client.post(
+        "/opencode/password",
+        data={
+            "password": "fixed-pass-123",
+            "confirm_password": "different-pass",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    invalid = client.post(
+        "/opencode/password",
+        data={
+            "password": "short",
+            "confirm_password": "short",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    valid = client.post(
+        "/opencode/password",
+        data={
+            "password": "fixed-pass-123",
+            "confirm_password": "fixed-pass-123",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+
+    assert mismatch.status_code == 303
+    assert invalid.status_code == 303
+    assert valid.status_code == 303
+    assert len(calls) == 1
+    assert calls[0][1] == "fixed-pass-123"
+    assert str(calls[0][0]).endswith("opencode.env")
 
 
 def test_version_api_reports_update(client, monkeypatch):

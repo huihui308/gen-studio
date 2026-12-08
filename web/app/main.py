@@ -1124,6 +1124,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return _redirect("/opencode", error=str(exc))
         return _redirect("/opencode", notice="OpenCode 密码已重置，手机端需重新登录")
 
+    @app.post("/opencode/password")
+    async def opencode_password_set(
+        request: Request,
+        password: str = Form(""),
+        confirm_password: str = Form(""),
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/opencode", error="会话校验失败，请刷新页面后重试")
+        if password != confirm_password:
+            return _redirect("/opencode", error="两次输入的固定密码不一致")
+        env_file = opencode_service.config_path(request.app.state.settings.data_dir)
+        try:
+            opencode_service.validate_password(password)
+            await run_in_threadpool(opencode_service.set_password, env_file, password)
+        except (opencode_service.OpencodeConfigError, RuntimeError, ValueError) as exc:
+            return _redirect("/opencode", error=str(exc))
+        return _redirect(
+            "/opencode", notice="OpenCode 固定密码已保存，手机端需重新登录"
+        )
+
     @app.post("/api/opencode/upgrade")
     async def api_opencode_upgrade(
         request: Request,

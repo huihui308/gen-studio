@@ -212,7 +212,7 @@ curl -s http://127.0.0.1:30021/generate -H 'Content-Type: application/json' \
 **运行状态（默认落点）** — `/status` 合并了原设备总览与运行状态：顶部四格 KPI（运行中的模型 `n / 2`、GPU 平均利用率、内存使用率、占用最高的物理磁盘），其下是 CPU / 内存 / 每卡 GPU 仪表盘、显卡概览表、磁盘表与模型运行详情（tabs，含运行指标与最近日志），每 5 秒轮询 `/status/partial`。采集走 `StatusCollector.collect()`，返回值包含 `kpi`；「运行中」只统计归属明确且端口已监听的模型。`/overview` 保留为 303 跳转到 `/status`。轮询遇到会话过期会整页跳转登录。
 
 1. **登录** — 仅用户名 + 密码，默认 `admin / admin`；密码以 PBKDF2 哈希落盘，服务端会话；未登录访问任一功能页统一跳转 `/login`。
-2. **密码设置** — `/password` 修改密码（校验当前密码、策略与 CSRF），并注销其它会话。
+2. **设置** — `/password` 修改密码（校验当前密码、策略与 CSRF），并注销其它会话。
 3. **模型控制** — 启动 / 停止 **MiniMax H3** 与 **Qwen-Image-2.1-Turbo int8**（模型 id 仍为 `qwen-image2.0`，unit/路由依赖）；启动必须显式选择显卡并注入 `CUDA_VISIBLE_DEVICES`；每个模型还可独立设置监听地址（`127.0.0.1` / `0.0.0.0`），下次启动时注入 `GEN_STUDIO_MODEL_HOST`（默认回环）；`nvidia-smi` 取不到显卡时明确提示并拒绝启动，绝不静默使用默认卡。
 4. **运行状态** — 数据来自 `/proc`、`nvidia-smi` 与模型自身 HTTP API；无法获取的指标标注「不可用」并说明原因（例如 SGLang 未暴露队列接口）。页面顶部为汽车仪表盘区：CPU、内存与每块 GPU 各一枚 270° 弧形表盘（指针、刻度、绿/黄/红分级配色），SVG 服务端渲染，随同一轮 5 秒 partial 刷新。显卡概览下方另有磁盘表：逐挂载点列出挂载点、设备、文件系统、已用/总量、可用与分级使用率条，百分比与 `df` 完全一致（向上取整，非四舍五入）。
 5. **商务风界面** — 深海军蓝 + 暗金、1280px 栅格、深蓝卡片、等宽右对齐数字、状态页 KPI 条、状态药丸、响应式布局。
@@ -220,7 +220,7 @@ curl -s http://127.0.0.1:30021/generate -H 'Content-Type: application/json' \
 7. **图像生成（后续扩展）** — `/image` 支持可选参考图（multipart 上传，png/jpg/webp/gif ≤20 MB）+ 提示词 + 分辨率预设（768–2048，默认 1024）+ 可选随机种子；由控制台**服务端代理**调用本机 Qwen-Image 生图服务（`GEN_STUDIO_IMAGE_API_BASE`，默认 `http://127.0.0.1:30021`），浏览器同源、不越出 CSP。页面显示已用时间与不确定进度条（服务无进度接口），用返回的 base64 直接预览，下载按服务返回的 `filename` 命名；结果图点击后全屏预览，支持鼠标滚轮缩放（100%–800%）、放大后拖拽平移与一键复位。
 8. **API Keys（后续扩展）** — `/apikeys` 管理生图服务的调用凭证：展示 OpenAI 兼容与原生两行 Base URL（带复制按钮），可创建 / 编辑描述 / 重置 / 删除 / 启停 `sk-` 密钥（表格内掩码显示，完整值只放 `data-key`），支持按描述搜索，并只读展示各 key 的调用统计。控制台是 `web/data/api_keys.json` 的唯一写方（0600、原子替换），生图服务只读该文件并在局域网调用时强制 `Authorization: Bearer`（回环豁免）。
 
-9. **OpenCode 服务（后续扩展）** — `/opencode` 管理专用用户级 `opencode.service`，监听 `100.87.176.67:4096`。固定密码保存在 `web/data/opencode.env`（0600），页面提供启动、停止、重启、开机自启、密码显示/复制/重置；启动器按优先级动态选择最新可用 OpenCode 二进制，不写死版本。升级页查询 OpenCode 官方更新接口，经 `opencode upgrade --method curl <版本>` 安装，成功后才重启并用带 Basic Auth 的 `/api/info` 验证；`Restart=always` 由 systemd 负责看门狗。Desktop SSH 的 `127.0.0.1:49374` 服务保持独立。
+9. **OpenCode 服务（后续扩展）** — `/opencode` 管理专用用户级 `opencode.service`，监听 `100.87.176.67:4096`。固定密码保存在 `web/data/opencode.env`（0600），页面提供启动、停止、重启、开机自启、密码显示/复制、设置自定义固定密码或随机重置；启动器按优先级动态选择最新可用 OpenCode 二进制，不写死版本。升级页查询 OpenCode 官方更新接口，经 `opencode upgrade --method curl <版本>` 安装，成功后才重启并用带 Basic Auth 的 `/api/info` 验证；`Restart=always` 由 systemd 负责看门狗。Desktop SSH 的 `127.0.0.1:49374` 服务保持独立。
 
 每个模型运行在独立的 transient systemd user unit（`gen-studio-minimax-h3`、`gen-studio-qwen-image2.0`）中，因此重启控制台不会停止或重新加载正在运行的模型；控制台重启后会自动识别并接管现有 unit。
 

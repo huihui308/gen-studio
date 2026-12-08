@@ -10,7 +10,7 @@
 （保存后需重启，见下文）。每个模型另有独立的**模型访问地址**（`127.0.0.1` /
 `0.0.0.0`），决定该模型进程自身监听在回环还是所有网卡；默认回环。
 
-导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、OpenCode、MiniMax、密码设置）。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
+导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、OpenCode、设置）。MiniMax 页面暂时保留直达路由，但不在主导航显示。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
 
 > 前 5 项为最初约定的范围；视频 / 图像生成页是后续按要求新增的页面，不改变前 5 项行为。
 > 这里**没有**作品画廊、生成历史列表、用户注册、模型下载或公网暴露入口；控制台
@@ -75,7 +75,7 @@ curl -s http://127.0.0.1:30010/health
 | # | 需求 | 实现要点 | 如何验证 |
 |---|------|----------|----------|
 | 1 | 用户名 + 密码登录（默认 admin/admin） | `app/auth.py`：PBKDF2-HMAC-SHA256（260,000 次迭代 + 随机盐）用户库；`app/main.py`：服务端 session（HttpOnly / SameSite=Lax / 12h）+ CSRF token；未登录访问功能页由 `AuthRequired` 统一 303 到 `/login?next=...`，`/api/*` 返回 401 JSON | 未登录访问 `/status`、`/control`、`/password` 应跳转登录页；用 admin/admin 登录后进入「运行状态」 |
-| 2 | 密码设置页（登录后修改密码） | `/password` 页面：校验当前密码 → 密码策略（6–64 字符、不得与当前相同、两次一致）→ 原子写入新哈希 → 注销其它会话、保留当前会话；全程校验 CSRF | 登录后在「密码设置」修改密码；旧密码失效、新密码可登录；另一个浏览器的会话被踢出 |
+| 2 | 设置页（登录后修改密码） | `/password` 页面：校验当前密码 → 密码策略（6–64 字符、不得与当前相同、两次一致）→ 原子写入新哈希 → 注销其它会话、保留当前会话；全程校验 CSRF | 登录后在「设置」修改密码；旧密码失效、新密码可登录；另一个浏览器的会话被踢出 |
 | 3 | 模型控制：启动 / 停止，必须选择显卡；可分别配置模型访问地址 | `/control` 为两个模型各渲染一张卡片；启动表单强制选择 GPU（占位项「请选择显卡…」不可提交，服务端再次校验 `gpu_index` 必填且必须存在于实时 `nvidia-smi` 列表）；启动时以 `CUDA_VISIBLE_DEVICES=<所选卡>` 与 `GEN_STUDIO_MODEL_HOST=<该模型的访问地址>` 启动独立的 transient systemd user unit；每张卡片可独立把模型监听地址保存为 `127.0.0.1` 或 `0.0.0.0`；停止对 unit 发 `systemctl --user stop`（SIGTERM → 等待 → SIGKILL） | 无显卡信息时页面明确提示并禁用启动；不选显卡提交会被拒绝且不会启动进程；选定显卡启动后 `nvidia-smi` 可见占用；点击停止后 unit、进程与端口释放；重启控制台后模型 PID 不变 |
 | 4 | 运行状态页 | `/status` 服务端渲染，`/status/partial` 每 5 秒刷新；数据源为 `/proc`、`nvidia-smi`、模型自身 HTTP API；每个指标都带 `available` / `source` / `note`，取不到的值显示「不可用」并写明原因；H3 / Qwen 两块状态以 Sheet 页签切换，一次只显示一个 | 打开「运行状态」：出现 `minimax-h3` / `qwen-image2.0` 两个页签，点击只显示对应模型；H3 显示健康检查、PID、GPU 占用、SGLang 运行期信息；其队列与生成耗时明确标注不可用；Qwen-Image 显示 ComfyUI 版本与真实队列 |
 | 5 | 商务风视觉 | `app/static/app.css`：深海军蓝 + 暗金点缀、1280px 栅格、深蓝卡片、细边框表格、状态药丸、登录页左右分栏；状态页 KPI 条与仪表盘同一套令牌；无外部字体/CDN，CSP 保持严格 | 直接观察登录页、运行状态页、模型控制页的排版与配色 |
@@ -189,7 +189,7 @@ curl -s http://127.0.0.1:30010/health
 | # | 需求 | 实现要点 | 如何验证 |
 |---|------|----------|----------|
 | 1 | 用户名 + 密码登录（默认 admin/admin） | `app/auth.py`：PBKDF2-HMAC-SHA256（260,000 次迭代 + 随机盐）用户库；`app/main.py`：服务端 session（HttpOnly / SameSite=Lax / 12h）+ CSRF token；未登录访问功能页由 `AuthRequired` 统一 303 到 `/login?next=...`，`/api/*` 返回 401 JSON | 未登录访问 `/status`、`/control`、`/password` 应跳转登录页；用 admin/admin 登录后进入「运行状态」 |
-| 2 | 密码设置页（登录后修改密码） | `/password` 页面：校验当前密码 → 密码策略（6–64 字符、不得与当前相同、两次一致）→ 原子写入新哈希 → 注销其它会话、保留当前会话；全程校验 CSRF | 登录后在「密码设置」修改密码；旧密码失效、新密码可登录；另一个浏览器的会话被踢出 |
+| 2 | 设置页（登录后修改密码） | `/password` 页面：校验当前密码 → 密码策略（6–64 字符、不得与当前相同、两次一致）→ 原子写入新哈希 → 注销其它会话、保留当前会话；全程校验 CSRF | 登录后在「设置」修改密码；旧密码失效、新密码可登录；另一个浏览器的会话被踢出 |
 | 3 | 模型控制：启动 / 停止，必须选择显卡；可分别配置模型访问地址 | `/control` 为两个模型各渲染一张卡片；启动表单强制选择 GPU（占位项「请选择显卡…」不可提交，服务端再次校验 `gpu_index` 必填且必须存在于实时 `nvidia-smi` 列表）；启动时以 `CUDA_VISIBLE_DEVICES=<所选卡>` 与 `GEN_STUDIO_MODEL_HOST=<该模型的访问地址>` 启动独立的 transient systemd user unit；每张卡片可独立把模型监听地址保存为 `127.0.0.1` 或 `0.0.0.0`；停止对 unit 发 `systemctl --user stop`（SIGTERM → 等待 → SIGKILL） | 无显卡信息时页面明确提示并禁用启动；不选显卡提交会被拒绝且不会启动进程；选定显卡启动后 `nvidia-smi` 可见占用；点击停止后 unit、进程与端口释放；重启控制台后模型 PID 不变 |
 | 4 | 运行状态页 | `/status` 服务端渲染，`/status/partial` 每 5 秒刷新；数据源为 `/proc`、`nvidia-smi`、模型自身 HTTP API；每个指标都带 `available` / `source` / `note`，取不到的值显示「不可用」并写明原因；H3 / Qwen 两块状态以 Sheet 页签切换，一次只显示一个 | 打开「运行状态」：出现 `minimax-h3` / `qwen-image2.0` 两个页签，点击只显示对应模型；H3 显示健康检查、PID、GPU 占用、SGLang 运行期信息；其队列与生成耗时明确标注不可用；Qwen-Image 显示 ComfyUI 版本与真实队列 |
 | 5 | 商务风视觉 | `app/static/app.css`：深海军蓝 + 暗金点缀、1280px 栅格、深蓝卡片、细边框表格、状态药丸、登录页左右分栏；状态页 KPI 条与仪表盘同一套令牌；无外部字体/CDN，CSP 保持严格 | 直接观察登录页、运行状态页、模型控制页的排版与配色 |
@@ -386,7 +386,7 @@ web/
 
 ### OpenCode 服务（2026-12-08）
 
-- 页面 `/opencode`（nav「OpenCode」）以「服务 / 升级」两个 Sheet 组织。服务页显示 systemd 状态、PID、内存、重启次数、端口、版本、二进制路径和固定密码；支持启动、停止、重启、开机自启、密码重置。
+- 页面 `/opencode`（nav「OpenCode」）以「服务 / 升级」两个 Sheet 组织。服务页显示 systemd 状态、PID、内存、重启次数、端口、版本、二进制路径和固定密码；支持启动、停止、重启、开机自启、设置自定义固定密码或随机重置。
 - 手机端连接 `http://100.87.176.67:4096`，用户名固定 `opencode`。密码首次打开页面时生成并写入 `web/data/opencode.env`（0600），后续重启保持不变；页面默认掩码，只允许登录用户显示或复制。
 - `web/bin/opencode-service.sh` 不写死版本：依次尝试 `GEN_STUDIO_OPENCODE_BIN`、`~/.opencode/bin/opencode`、`~/.opencode/desktop-ssh/*/opencode`（版本倒序），并用 `--version` 跳过损坏候选。
 - 安装动作写入 `~/.config/systemd/user/opencode.service`，执行 `daemon-reload`、`enable` 和 `start`。unit 使用 `Restart=always`、`RestartSec=3`、`StartLimitIntervalSec=0`，systemd 本身承担看门狗；本机用户 linger 已开启，可随机器启动。
@@ -514,7 +514,7 @@ CSRF 拒绝、启动后台任务。
 ## 手动验收清单
 
 1. 退出登录后访问 `http://127.0.0.1:8090/status` → 跳转登录页；登录后回到状态页。直接登录（未带 `next`）→ 默认落在 `/status`。
-2. 用 `admin / admin` 登录 → 顶部导航确认三组：控制 / 生成 / 系统；「密码设置」改为新密码 → 退出 → 旧密码登录失败、新密码成功。
+2. 用 `admin / admin` 登录 → 顶部导航确认三组：控制 / 生成 / 系统；「设置」改为新密码 → 退出 → 旧密码登录失败、新密码成功。
 3. 「模型控制」不选显卡点启动 → 页面提示必须选择显卡；将 `nvidia-smi` 改名（或
    临时设 `GEN_STUDIO_NVIDIA_SMI=/nonexistent`）后刷新 → 明确提示无法获取显卡且启动禁用。
 4. 打开「运行状态」→ 默认只显示 `minimax-h3` 面板；点 `qwen-image2.0` 页签只显示 Qwen

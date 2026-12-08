@@ -83,6 +83,22 @@
           </span>
         </div>
         <p class="opencode-note">密码保存在 <code>web/data/opencode.env</code>，服务重启不会变化。</p>
+        <form method="post" action="/opencode/password" class="opencode-password-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label class="opencode-field">
+            <span>固定密码</span>
+            <input type="password" name="password" autocomplete="new-password"
+                   minlength="8" maxlength="128" spellcheck="false" required
+                   placeholder="8–128 个字符">
+          </label>
+          <label class="opencode-field">
+            <span>确认固定密码</span>
+            <input type="password" name="confirm_password" autocomplete="new-password"
+                   minlength="8" maxlength="128" spellcheck="false" required>
+          </label>
+          <button class="btn btn-primary btn-sm" type="submit">保存固定密码</button>
+        </form>
+        <p class="opencode-note">可用字符：字母、数字和 <code>._~!@#%^+=:?/-</code>。保存后立即重启服务并应用新密码。</p>
       </section>
 
       <aside class="opencode-actions" aria-labelledby="opencode-actions-title">
@@ -113,7 +129,7 @@
         <form method="post" action="/opencode/password/reset" class="opencode-action-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="btn btn-danger-ghost btn-sm" type="submit"
-                  data-confirm="确认重置 OpenCode 密码？所有手机端连接都需要重新输入新密码。">重置密码</button>
+                  data-confirm="确认随机重置 OpenCode 密码？所有手机端连接都需要重新输入新密码。">随机重置密码</button>
         </form>
         <p class="opencode-note">systemd 使用 <code>Restart=always</code>；主进程异常退出后会由看门狗自动拉起。</p>
       </aside>

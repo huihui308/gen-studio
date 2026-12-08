@@ -363,6 +363,42 @@ def test_reset_password_persists_new_secret_and_restarts_active_service(
     assert restarted == ["restart"]
 
 
+def test_set_password_persists_exact_secret_and_restarts_active_service(
+    tmp_path, monkeypatch
+):
+    env_file = tmp_path / "data/opencode.env"
+    original = opencode_service.ensure_config(env_file)
+    monkeypatch.setattr(opencode_service, "_is_active", lambda: True)
+    restarted: list[str] = []
+    monkeypatch.setattr(
+        opencode_service, "control", lambda action: restarted.append(action)
+    )
+
+    updated = opencode_service.set_password(env_file, "fixed-pass-123")
+
+    assert updated.password == "fixed-pass-123"
+    assert updated.password != original.password
+    assert updated.host == original.host
+    assert updated.port == original.port
+    assert opencode_service.read_config(env_file).password == "fixed-pass-123"
+    assert env_file.stat().st_mode & 0o777 == 0o600
+    assert restarted == ["restart"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["short", "has space 123", 'has"quote', "has\\slash", "has$dollar", "x" * 129],
+)
+def test_set_password_rejects_unsafe_or_out_of_range_values(tmp_path, value):
+    env_file = tmp_path / "data/opencode.env"
+    original = opencode_service.ensure_config(env_file).password
+
+    with pytest.raises(ValueError, match="密码"):
+        opencode_service.set_password(env_file, value)
+
+    assert opencode_service.read_config(env_file).password == original
+
+
 def test_is_version_rejects_command_shapes():
     assert opencode_service.is_version("2.4.5")
     assert opencode_service.is_version("v2.4.5-rc.1")

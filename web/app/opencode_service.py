@@ -34,6 +34,8 @@ LATEST_URL = "https://opencode.ai/update/api/latest/cli/npm"
 UPGRADE_TIMEOUT = 900.0
 VERIFY_TIMEOUT = 20.0
 LOG_LIMIT = 200_000
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 128
 
 _VERSION_RE = re.compile(
     r"(?<!\d)v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)(?!\d)"
@@ -41,6 +43,7 @@ _VERSION_RE = re.compile(
 _SEMVER_RE = re.compile(
     r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$"
 )
+_PASSWORD_RE = re.compile(r"^[A-Za-z0-9._~!@#%^+=:?/-]+$")
 
 
 class OpencodeConfigError(RuntimeError):
@@ -519,6 +522,33 @@ def reset_password(env_file: Path) -> OpencodeConfig:
     current = ensure_config(env_file)
     values = {
         PASSWORD_KEY: secrets.token_urlsafe(32),
+        HOST_KEY: current.host,
+        PORT_KEY: str(current.port),
+    }
+    _write_env(Path(env_file), values)
+    updated = read_config(env_file)
+    if _is_active():
+        control("restart")
+    return updated
+
+
+def validate_password(value: str) -> str:
+    if not PASSWORD_MIN_LENGTH <= len(value or "") <= PASSWORD_MAX_LENGTH:
+        raise ValueError(
+            f"密码长度必须为 {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} 个字符"
+        )
+    if not _PASSWORD_RE.fullmatch(value):
+        raise ValueError(
+            "密码只能包含字母、数字和 . _ ~ ! @ # % ^ + = : ? / -"
+        )
+    return value
+
+
+def set_password(env_file: Path, password: str) -> OpencodeConfig:
+    password = validate_password(password)
+    current = ensure_config(env_file)
+    values = {
+        PASSWORD_KEY: password,
         HOST_KEY: current.host,
         PORT_KEY: str(current.port),
     }

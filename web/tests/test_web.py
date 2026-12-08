@@ -82,7 +82,8 @@ def test_login_with_default_credentials(client):
     assert page.status_code == 200
     assert "模型控制" in page.text
     assert "运行状态" in page.text
-    assert "密码设置" in page.text
+    assert ">设置</a>" in page.text
+    assert 'href="/mcode" class="nav-link' not in page.text
 
 
 def test_login_rejects_wrong_password(client):

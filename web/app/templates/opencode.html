@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}OpenCode{% endblock %}
+{% block body_class %}opencode-body{% endblock %}
+{% block content %}
+{% set health = payload.health %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">服务入口 · TAILSCALE · SYSTEMD 用户服务</p>
+    <h1>OpenCode</h1>
+    <p class="lede">固定密码、开机自启、崩溃拉起和版本升级都在这里管理。Desktop SSH 自己使用的 127.0.0.1 服务保持独立。</p>
+  </div>
+  <div class="head-meta">
+    <span class="chip" data-state="{{ health.tone }}">{{ health.label }}</span>
+    <a class="btn btn-ghost btn-sm" href="/opencode">刷新</a>
+  </div>
+</section>
+
+{% if config_error %}
+<div class="alert alert-error" role="alert">
+  <strong>OpenCode 配置不可用：</strong>{{ config_error }}
+</div>
+{% endif %}
+
+<div class="status-tabs opencode-tabs" role="tablist" aria-label="OpenCode 管理">
+  <button class="status-tab" type="button" role="tab"
+          id="opencode-tab-service" data-opencode-tab="service"
+          aria-controls="opencode-panel-service" aria-selected="true" tabindex="0">
+    <span class="status-tab-id">service</span>
+    <span class="status-tab-name">服务</span>
+    <span class="pill pill-{{ health.tone }}">{{ health.label }}</span>
+  </button>
+  <button class="status-tab" type="button" role="tab"
+          id="opencode-tab-upgrade" data-opencode-tab="upgrade"
+          aria-controls="opencode-panel-upgrade" aria-selected="false" tabindex="-1">
+    <span class="status-tab-id">upgrade</span>
+    <span class="status-tab-name">升级</span>
+  </button>
+</div>
+
+<div class="status-panels opencode-panels"
+     data-opencode-root data-version="{{ payload.version or '' }}"
+     data-active="{{ '1' if payload.active else '0' }}">
+  <article class="card opencode-panel" id="opencode-panel-service"
+           role="tabpanel" aria-labelledby="opencode-tab-service"
+           data-opencode-panel="service">
+    <div class="opencode-hero" data-tone="{{ health.tone }}">
+      <div>
+        <p class="opencode-state-line">
+          <span>{{ health.label }}</span>
+          <span class="mono">{{ payload.sub or payload.state or '—' }}</span>
+        </p>
+        <p class="opencode-state-note">{{ health.note }}</p>
+      </div>
+      <dl class="opencode-metrics">
+        <div><dt>版本</dt><dd class="mono">{{ payload.version or '未知' }}</dd></div>
+        <div><dt>PID</dt><dd class="mono">{{ payload.pid or '—' }}</dd></div>
+        <div><dt>内存</dt><dd class="mono">{{ payload.memory or '—' }}</dd></div>
+        <div><dt>重启次数</dt><dd class="mono">{{ payload.restarts }}</dd></div>
+        <div>
+          <dt>端口 {{ payload.port }}</dt>
+          <dd><span class="chip" data-state="{{ 'ok' if payload.port_open else 'warn' }}">{{ '监听中' if payload.port_open else '未监听' }}</span></dd>
+        </div>
+        <div><dt>开机自启</dt><dd><span class="chip" data-state="{{ 'ok' if payload.enabled else 'idle' }}">{{ '已启用' if payload.enabled else '未启用' }}</span></dd></div>
+        <div><dt>启动时间</dt><dd>{{ payload.since or '—' }}</dd></div>
+        <div><dt>二进制</dt><dd class="mono opencode-path">{{ payload.binary or '—' }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="opencode-grid">
+      <section class="opencode-access" aria-labelledby="opencode-access-title">
+        <h2 id="opencode-access-title">手机连接</h2>
+        <p class="opencode-note">OpenCode 手机端填写下面的 URL，用户名固定为 <code>opencode</code>。</p>
+        <div class="baseurl-row">
+          <code class="baseurl-value mono">{{ payload.url }}</code>
+          <button class="btn btn-ghost btn-sm" type="button" data-copy-value="{{ payload.url }}">复制地址</button>
+        </div>
+        <div class="baseurl-row opencode-password-row">
+          <code class="baseurl-value mono" id="opencode-password"
+                data-password="{{ payload.password }}" data-masked="••••••••••••">••••••••••••</code>
+          <span class="opencode-button-row">
+            <button class="btn btn-ghost btn-sm" type="button" id="opencode-password-toggle">显示</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="opencode-password-copy">复制密码</button>
+          </span>
+        </div>
+        <p class="opencode-note">密码保存在 <code>web/data/opencode.env</code>，服务重启不会变化。</p>
+      </section>
+
+      <aside class="opencode-actions" aria-labelledby="opencode-actions-title">
+        <h2 id="opencode-actions-title">服务控制</h2>
+        {% if not payload.installed %}
+        <form method="post" action="/opencode/install" class="opencode-action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-primary" type="submit">安装并启用服务</button>
+        </form>
+        <p class="opencode-note">写入 <code>~/.config/systemd/user/opencode.service</code>，启用开机自启并立即启动。</p>
+        {% else %}
+        <form method="post" action="/opencode/action" class="opencode-action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-outline btn-sm" type="submit" name="action" value="start"{% if payload.active %} disabled{% endif %}>启动</button>
+          <button class="btn btn-primary btn-sm" type="submit" name="action" value="restart"
+                  data-confirm="确认重启 OpenCode？手机端连接会短暂中断。">重启</button>
+          <button class="btn btn-danger-ghost btn-sm" type="submit" name="action" value="stop"{% if not payload.active %} disabled{% endif %}>停止</button>
+        </form>
+        <form method="post" action="/opencode/autostart" class="opencode-action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {% if payload.enabled %}
+          <button class="btn btn-ghost btn-sm" type="submit" name="action" value="disable">取消开机自启</button>
+          {% else %}
+          <button class="btn btn-outline btn-sm" type="submit" name="action" value="enable">启用开机自启</button>
+          {% endif %}
+        </form>
+        {% endif %}
+        <form method="post" action="/opencode/password/reset" class="opencode-action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-danger-ghost btn-sm" type="submit"
+                  data-confirm="确认重置 OpenCode 密码？所有手机端连接都需要重新输入新密码。">重置密码</button>
+        </form>
+        <p class="opencode-note">systemd 使用 <code>Restart=always</code>；主进程异常退出后会由看门狗自动拉起。</p>
+      </aside>
+    </div>
+  </article>
+
+  <article class="card opencode-panel" id="opencode-panel-upgrade"
+           role="tabpanel" aria-labelledby="opencode-tab-upgrade"
+           data-opencode-panel="upgrade" hidden>
+    <div class="card-head">
+      <div>
+        <h2>版本升级</h2>
+        <p class="dsh-card-note">通过 OpenCode 官方更新接口探测；升级使用官方 curl 安装器，成功后自动重启并验证。</p>
+      </div>
+      <span class="chip" id="opencode-upgrade-chip">未检查</span>
+    </div>
+    <div class="dsh-version-rail">
+      <div class="dsh-version">
+        <span class="dsh-version-label">当前运行</span>
+        <span class="dsh-version-value" id="opencode-upgrade-current">{{ payload.version or '未知' }}</span>
+      </div>
+      <span class="dsh-version-arrow" aria-hidden="true">→</span>
+      <div class="dsh-version">
+        <span class="dsh-version-label">官方最新</span>
+        <span class="dsh-version-value" id="opencode-upgrade-latest">未检查</span>
+      </div>
+    </div>
+    <div class="upgrade-actions">
+      <input type="hidden" id="opencode-upgrade-csrf" value="{{ csrf_token }}">
+      <button class="btn btn-outline btn-sm" type="button" id="opencode-upgrade-check">检查更新</button>
+      <button class="btn btn-primary btn-sm" type="button" id="opencode-upgrade-start" disabled>升级并重启</button>
+    </div>
+    <p class="opencode-note">安装失败不会重启服务；安装成功后会执行 <code>systemctl --user restart opencode.service</code>，再检查带鉴权的 <code>/api/info</code>。</p>
+    <pre class="log" id="opencode-upgrade-log" hidden></pre>
+  </article>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/opencode.js?v=1"></script>{% endblock %}

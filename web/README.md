@@ -10,7 +10,7 @@
 （保存后需重启，见下文）。每个模型另有独立的**模型访问地址**（`127.0.0.1` /
 `0.0.0.0`），决定该模型进程自身监听在回环还是所有网卡；默认回环。
 
-导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、MiniMax、密码设置）。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
+导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、OpenCode、MiniMax、密码设置）。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
 
 > 前 5 项为最初约定的范围；视频 / 图像生成页是后续按要求新增的页面，不改变前 5 项行为。
 > 这里**没有**作品画廊、生成历史列表、用户注册、模型下载或公网暴露入口；控制台
@@ -90,6 +90,8 @@ web/
 ├── requirements.txt         # 运行依赖
 ├── requirements-dev.txt     # 测试依赖
 ├── pytest.ini
+├── bin/
+│   └── opencode-service.sh  # 动态解析版本并前台启动 OpenCode
 ├── app/
 │   ├── main.py              # FastAPI 应用、路由、鉴权依赖、安全响应头
 │   ├── config.py            # Settings / 路径 / 默认账号
@@ -97,6 +99,7 @@ web/
 │   ├── modelaccess.py       # 每个模型独立的访问地址（web/data/model_access.json）
 │   ├── generation.py        # H3 视频生成任务：校验、提交、轮询、下载
 │   ├── imagegen.py          # Qwen-Image 生图：校验、multipart 转发、base64 结果
+│   ├── opencode_service.py  # OpenCode 配置、systemd、健康检查与升级任务
 │   ├── auth.py              # PBKDF2 密码、用户库、会话与 CSRF
 │   ├── gpu.py               # nvidia-smi 探测（绝不回退默认显卡）
 │   ├── catalog.py           # 两个受支持模型的静态能力与启动配置
@@ -105,10 +108,10 @@ web/
 │   ├── proc.py              # /proc、ss、端口、进程组工具
 │   ├── status.py            # 状态采集：KPI + 设备 + 模型，如实标注不可用
 │   ├── ownership.py         # 归属 / 端口 → 统一状态标签（控制页与状态页共用）
-│   ├── templates/           # base / login / control / generate / image / apikeys / status / password + 共享宏
-│   └── static/              # app.css / generate.js / image.js / apikeys.js / status.js / control.js / dsh.js / favicon.svg
-├── tests/                   # pytest：登录、改密、启停、状态、视频/图像生成、API Keys、设备仪表盘
-└── data/（运行时生成，不入库）  # auth.json / state.json / model_access.json / api_keys.json / api_keys_usage.json / logs/ / generated/
+│   ├── templates/           # base / login / control / generate / image / apikeys / dsh / opencode / status / password + 共享宏
+│   └── static/              # app.css / generate.js / image.js / apikeys.js / opencode.js / status.js / control.js / dsh.js / favicon.svg
+├── tests/                   # pytest：登录、改密、启停、状态、生成、API Keys、OpenCode、设备仪表盘
+└── data/（运行时生成，不入库）  # auth.json / state.json / model_access.json / api_keys.json / api_keys_usage.json / opencode.env / logs/ / generated/
 ```
 
 ## 关键实现
@@ -380,6 +383,15 @@ web/
 - **项目列表**读 `~/.minimax/v2/sqlite/runtime-state.sqlite` 的 `local_runtime_projects`，只显示 `session_count > 0` 的目录（App 侧也是这个规则，0 会话的目录不出现）。
 - **新增目录**：POST `/mcode/add` 校验绝对路径 → 后台线程跑一次 `mcode exec --cwd <dir> "只回复 ok，不要执行任何操作"`（首次约 10 秒；会话数变 1 后目录才进列表）→ 页面轮询 `/api/mcode/state`，完成后自动刷新。目录不存在、已是项目、正在添加中都会被拒绝。
 - **服务卡片**管 `mcode-webui.service`（systemd user unit）：启动 / 重启 / 停止 + 开机自启开关；PID、内存、重启次数、2233 端口、journald 里的本机 WebUI 令牌都从 `systemctl --user show` 与 journal 读，做法与 DSH 页一致。
+
+### OpenCode 服务（2026-12-08）
+
+- 页面 `/opencode`（nav「OpenCode」）以「服务 / 升级」两个 Sheet 组织。服务页显示 systemd 状态、PID、内存、重启次数、端口、版本、二进制路径和固定密码；支持启动、停止、重启、开机自启、密码重置。
+- 手机端连接 `http://100.87.176.67:4096`，用户名固定 `opencode`。密码首次打开页面时生成并写入 `web/data/opencode.env`（0600），后续重启保持不变；页面默认掩码，只允许登录用户显示或复制。
+- `web/bin/opencode-service.sh` 不写死版本：依次尝试 `GEN_STUDIO_OPENCODE_BIN`、`~/.opencode/bin/opencode`、`~/.opencode/desktop-ssh/*/opencode`（版本倒序），并用 `--version` 跳过损坏候选。
+- 安装动作写入 `~/.config/systemd/user/opencode.service`，执行 `daemon-reload`、`enable` 和 `start`。unit 使用 `Restart=always`、`RestartSec=3`、`StartLimitIntervalSec=0`，systemd 本身承担看门狗；本机用户 linger 已开启，可随机器启动。
+- 升级实时查询 `https://opencode.ai/update/api/latest/cli/npm`。点击后执行官方 `opencode upgrade --method curl <version>`；安装失败不重启原服务，成功后才 `systemctl --user restart opencode.service`，并在 20 秒内用带 Basic Auth 的 `/api/info` 确认版本。
+- OpenCode Desktop 通过 SSH 启动的 `127.0.0.1:49374` 服务仍是独立实例；本页只管理绑定 Tailscale 地址的 `opencode.service`。
 - **注意**：`mcode-webui` 只绑 `127.0.0.1:2233`，手机 App 走云端 relay（`agent-stream.minimax.cn`）+ 常驻的 `minimax-code app-server`，不直连局域网。
 
 ### 运行状态（诚实呈现）
@@ -449,6 +461,10 @@ web/
 | `GEN_STUDIO_MODEL_UNITS` | `1` | `1` 用独立 transient systemd user unit 启动模型（重启控制台不杀模型）；`0` 回退旧子进程模式，仅用于开发/测试 |
 | `GEN_STUDIO_H3_BASE_URL` | `http://127.0.0.1:30010` | 视频生成页调用的 H3 API 地址；H3 按模型配置监听 `0.0.0.0` 时仍可用回环访问 |
 | `GEN_STUDIO_IMAGE_API_BASE` | `http://127.0.0.1:30021` | 图像生成页经控制台代理调用的 Qwen-Image 生图服务地址 |
+| `GEN_STUDIO_OPENCODE_BIN` | 未设置 | 强制指定 OpenCode 可执行文件；不设时动态发现 |
+| `GEN_STUDIO_OPENCODE_HOST` | `100.87.176.67` | 专用 OpenCode 服务监听地址 |
+| `GEN_STUDIO_OPENCODE_PORT` | `4096` | 专用 OpenCode 服务端口 |
+| `GEN_STUDIO_OPENCODE_UNIT_DIR` | `~/.config/systemd/user` | systemd unit 输出目录覆盖（测试用） |
 
 运行时文件：
 
@@ -459,6 +475,7 @@ web/
 - `web/data/state.json` — 本系统启动的模型记录（0600，含 systemd 单元名，用于控制台重启后核对归属）。
 - `web/data/api_keys.json` — 生图服务的 API Key（0600；控制台唯一写方，生图服务只读；不存在 = 服务不鉴权）。
 - `web/data/api_keys_usage.json` — 每个 key 的调用次数与最近使用（0600；生图服务写、控制台只读）。
+- `web/data/opencode.env` — OpenCode 固定密码与监听地址（0600；控制台生成，git 忽略）。
 - `web/data/logs/<model>.log` — 由控制台启动的模型 stdout/stderr。
 - `web/data/generated/<job_id>.mp4` — 视频生成成功后下载的 MP4（目录 0700、文件 0600；没有历史索引）。
 

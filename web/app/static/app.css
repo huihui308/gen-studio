@@ -2935,3 +2935,137 @@ body.lightbox-open {
     align-items: stretch;
   }
 }
+
+/* ----------------------------------------------------------------- OpenCode */
+.opencode-panel[hidden] {
+  display: none;
+}
+
+.opencode-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(420px, 1.5fr);
+  gap: 28px;
+  margin-bottom: 18px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--muted-2);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.opencode-hero[data-tone="ok"] { border-left-color: var(--success); }
+.opencode-hero[data-tone="warn"] { border-left-color: var(--warning); }
+.opencode-hero[data-tone="error"] { border-left-color: var(--danger); }
+.opencode-hero[data-tone="idle"] { border-left-color: var(--muted-2); }
+
+.opencode-state-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.opencode-state-line .mono {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.opencode-state-note {
+  margin: 9px 0 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.opencode-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin: 0;
+}
+
+.opencode-metrics div {
+  min-width: 0;
+}
+
+.opencode-metrics dt {
+  color: var(--muted-2);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.opencode-metrics dd {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.opencode-path {
+  overflow-wrap: anywhere;
+}
+
+.opencode-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.8fr);
+  gap: 18px;
+}
+
+.opencode-access,
+.opencode-actions {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.opencode-access h2,
+.opencode-actions h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.opencode-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.opencode-password-row {
+  margin-top: 10px;
+}
+
+.opencode-button-row,
+.opencode-action-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opencode-action-form {
+  margin-top: 12px;
+}
+
+@media (max-width: 900px) {
+  .opencode-hero,
+  .opencode-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .opencode-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .opencode-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .opencode-button-row {
+    width: 100%;
+  }
+}

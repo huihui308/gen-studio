@@ -74,6 +74,7 @@ from .status import StatusCollector
 from . import dshweb
 from . import dshupgrade
 from . import mcode
+from . import opencode_service
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -966,6 +967,184 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError as exc:
             return _redirect("/mcode", error=str(exc))
         return _redirect("/mcode", notice=f"开始添加 {job['path']}，完成后自动刷新")
+
+    @app.get("/opencode", response_class=HTMLResponse)
+    async def opencode_page(request: Request):
+        session = require_user(request)
+        env_file = request.app.state.settings.data_dir / "opencode.env"
+        try:
+            payload = await run_in_threadpool(opencode_service.collect, env_file)
+        except (opencode_service.OpencodeConfigError, RuntimeError) as exc:
+            return render(
+                request,
+                "opencode.html",
+                session=session,
+                active="opencode",
+                status_code=500,
+                config_error=str(exc),
+                payload={
+                    "installed": False,
+                    "active": False,
+                    "enabled": False,
+                    "health": {
+                        "tone": "error",
+                        "label": "配置错误",
+                        "note": str(exc),
+                        "restarts": 0,
+                    },
+                    "port": opencode_service.PORT,
+                    "host": opencode_service.DEFAULT_HOST,
+                    "url": f"http://{opencode_service.DEFAULT_HOST}:{opencode_service.PORT}",
+                    "username": opencode_service.AUTH_USERNAME,
+                    "password": "",
+                    "version": None,
+                    "binary": "",
+                    "pid": "",
+                    "memory": "—",
+                    "restarts": 0,
+                    "since": "",
+                    "port_open": False,
+                    "state": "",
+                    "sub": "",
+                },
+            )
+        response = render(
+            request,
+            "opencode.html",
+            session=session,
+            active="opencode",
+            payload=payload,
+            notice=request.query_params.get("notice"),
+            error=request.query_params.get("error"),
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/opencode/state")
+    async def api_opencode_state(request: Request):
+        require_user(request)
+        env_file = request.app.state.settings.data_dir / "opencode.env"
+        try:
+            payload = await run_in_threadpool(opencode_service.collect, env_file)
+        except (opencode_service.OpencodeConfigError, RuntimeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=500)
+        return JSONResponse(payload)
+
+    @app.get("/api/opencode/version")
+    async def api_opencode_version(request: Request):
+        require_user(request)
+        env_file = request.app.state.settings.data_dir / "opencode.env"
+        try:
+            payload = await run_in_threadpool(opencode_service.collect, env_file)
+            current = payload.get("version")
+        except (opencode_service.OpencodeConfigError, RuntimeError):
+            current = None
+        info = await run_in_threadpool(opencode_service.check_latest)
+        latest = info.get("latest")
+        available = False
+        if current and latest:
+            available = opencode_service._version_tuple(latest) > opencode_service._version_tuple(current)
+        return JSONResponse(
+            {
+                "current": current,
+                "latest": latest,
+                "error": info.get("error"),
+                "updateAvailable": available,
+            }
+        )
+
+    @app.get("/api/opencode/upgrade/state")
+    async def api_opencode_upgrade_state(request: Request):
+        require_user(request)
+        return JSONResponse(
+            await run_in_threadpool(opencode_service.upgrade_manager.snapshot)
+        )
+
+    @app.post("/opencode/install")
+    async def opencode_install(request: Request, csrf_token: str = Form("")):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/opencode", error="会话校验失败，请刷新页面后重试")
+        env_file = request.app.state.settings.data_dir / "opencode.env"
+        try:
+            await run_in_threadpool(opencode_service.install_unit, env_file)
+            await run_in_threadpool(opencode_service.set_autostart, "enable")
+            await run_in_threadpool(opencode_service.control, "start")
+        except (opencode_service.OpencodeConfigError, RuntimeError, ValueError) as exc:
+            return _redirect("/opencode", error=str(exc))
+        return _redirect("/opencode", notice="OpenCode 服务已安装、启用并启动")
+
+    @app.post("/opencode/action")
+    async def opencode_action(
+        request: Request,
+        action: str = Form(""),
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/opencode", error="会话校验失败，请刷新页面后重试")
+        if action not in opencode_service.ACTIONS:
+            return _redirect("/opencode", error="不支持的 OpenCode 服务操作")
+        try:
+            await run_in_threadpool(opencode_service.control, action)
+        except (RuntimeError, ValueError) as exc:
+            return _redirect("/opencode", error=str(exc))
+        labels = {"start": "已启动", "stop": "已停止", "restart": "已重启"}
+        return _redirect("/opencode", notice=labels.get(action, "操作完成"))
+
+    @app.post("/opencode/autostart")
+    async def opencode_autostart(
+        request: Request,
+        action: str = Form(""),
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/opencode", error="会话校验失败，请刷新页面后重试")
+        if action not in opencode_service.AUTOSTART_ACTIONS:
+            return _redirect("/opencode", error="不支持的开机自启操作")
+        try:
+            await run_in_threadpool(opencode_service.set_autostart, action)
+        except (RuntimeError, ValueError) as exc:
+            return _redirect("/opencode", error=str(exc))
+        notice = "已启用开机自启" if action == "enable" else "已取消开机自启"
+        return _redirect("/opencode", notice=notice)
+
+    @app.post("/opencode/password/reset")
+    async def opencode_password_reset(
+        request: Request, csrf_token: str = Form("")
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _redirect("/opencode", error="会话校验失败，请刷新页面后重试")
+        env_file = request.app.state.settings.data_dir / "opencode.env"
+        try:
+            await run_in_threadpool(opencode_service.reset_password, env_file)
+        except (opencode_service.OpencodeConfigError, RuntimeError, ValueError) as exc:
+            return _redirect("/opencode", error=str(exc))
+        return _redirect("/opencode", notice="OpenCode 密码已重置，手机端需重新登录")
+
+    @app.post("/api/opencode/upgrade")
+    async def api_opencode_upgrade(
+        request: Request,
+        version: str = Form(""),
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return JSONResponse(
+                {"detail": "会话校验失败，请刷新页面后重试"}, status_code=400
+            )
+        env_file = request.app.state.settings.data_dir / "opencode.env"
+        try:
+            state = await run_in_threadpool(
+                opencode_service.upgrade_manager.start, version, env_file
+            )
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        except RuntimeError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=409)
+        return JSONResponse(state)
 
     @app.get("/password", response_class=HTMLResponse)
     async def password_page(request: Request):

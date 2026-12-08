@@ -4,6 +4,7 @@ import time
 
 from fastapi.testclient import TestClient
 
+from app import status as status_module
 from app.manager import Detection
 from conftest import FakeProbe, Gpu, csrf_token, login
 
@@ -32,6 +33,13 @@ def test_collect_includes_device_kpi(make_app):
 def test_collect_kpi_does_not_count_loading_model(make_app, monkeypatch):
     app = make_app()
     monkeypatch.setattr(app.state.manager, "detect", lambda mid: fake_detection(mid, port_open=False))
+    monkeypatch.setattr(
+        status_module,
+        "_http_get_json",
+        lambda url, timeout: status_module._HttpResult(
+            False, None, None, None, "测试：未监听"
+        ),
+    )
     payload = app.state.collector.collect()
     assert payload["kpi"]["running"]["count"] == 0
     assert payload["models"]["qwen-image2.0"]["state"]["label"] == "启动中"

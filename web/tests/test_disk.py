@@ -8,6 +8,9 @@ mount shows a reason, never a fabricated number).
 
 from __future__ import annotations
 
+import builtins
+import io
+
 from fastapi.testclient import TestClient
 
 from app import status as status_mod
@@ -45,6 +48,26 @@ def test_disk_level_thresholds():
     assert level("disk", 80.0) == "warn"
     assert level("disk", 95.0) == "danger"
     assert level("disk", None) is None
+
+
+def test_mount_reader_includes_efi_system_partition(monkeypatch):
+    real_open = builtins.open
+
+    def fake_open(path, *args, **kwargs):
+        if str(path) == "/proc/mounts":
+            return io.StringIO(
+                "/dev/sda2 / ext4 rw 0 0\n"
+                "/dev/sda1 /boot/efi vfat rw 0 0\n"
+                "/dev/sdb1 /mnt/sdb1 ext4 rw 0 0\n"
+            )
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", fake_open)
+    assert status_mod._read_mounts() == [
+        ("/dev/sda2", "/", "ext4"),
+        ("/dev/sda1", "/boot/efi", "vfat"),
+        ("/dev/sdb1", "/mnt/sdb1", "ext4"),
+    ]
 
 
 def test_status_page_renders_disk_table(make_app, monkeypatch):

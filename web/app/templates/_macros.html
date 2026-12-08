@@ -25,6 +25,29 @@
 </section>
 {% endmacro %}
 
+{% macro status_gauge(title, pct, tone, note1, note2='', tag='正常', tag_tone='ok') %}
+<article class="status-gauge-card">
+  <svg class="status-mini-gauge" viewBox="0 0 80 64" role="img"
+       aria-label="{{ title }} {% if pct is not none %}{{ pct | round(1) }}%{% else %}不可用{% endif %}">
+    <circle class="status-mini-gauge-track" cx="40" cy="40" r="28" pathLength="100"
+            stroke-dasharray="75 25" transform="rotate(135 40 40)"></circle>
+    {% if pct is not none %}
+    <circle class="status-mini-gauge-fill status-mini-gauge-fill--{{ tone or 'ok' }}"
+            cx="40" cy="40" r="28" pathLength="100"
+            stroke-dasharray="{{ (pct * 0.75) | round(2) }} 100"
+            transform="rotate(135 40 40)"></circle>
+    {% endif %}
+    <text class="status-mini-gauge-value status-mini-gauge-value--{{ tone or 'ok' }}"
+          x="40" y="43">{% if pct is not none %}{{ pct | round(0) | int }}%{% else %}—{% endif %}</text>
+  </svg>
+  <div class="status-gauge-copy">
+    <span class="status-gauge-title">{{ title }}</span>
+    <span class="status-gauge-detail">{{ note1 }}{% if note2 %}<br>{{ note2 }}{% endif %}</span>
+    <span class="status-gauge-tag status-gauge-tag--{{ tag_tone }}">{{ tag }}</span>
+  </div>
+</article>
+{% endmacro %}
+
 {# 汽车仪表盘：270° 弧（pathLength=100 归一化）、刻度用 rotate 属性生成（无需三角函数）、
    指针旋转角 = 135 + 2.7·pct。pct 为 none 时只渲染「不可用」占位，不画空表盘。 #}
 {% macro gauge(title, pct, tone, value, sub, bar_pct=none, bar_tone='ok', warn=none) %}

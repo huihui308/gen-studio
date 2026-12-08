@@ -133,7 +133,7 @@ def _read_meminfo() -> dict[str, int]:
 
 
 #: 参与容量统计的本地磁盘文件系统（/proc/mounts 的 fs type 白名单；
-#: 排除 tmpfs/overlay/vfat 等伪文件系统与 EFI 分区）。
+#: vfat 只额外接受 EFI 系统分区 /boot/efi）。
 DISK_FS_TYPES = frozenset(
     {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "jfs", "reiserfs", "ntfs3", "exfat"}
 )
@@ -153,7 +153,8 @@ def _read_mounts() -> list[tuple[str, str, str]]:
             if len(parts) < 3:
                 continue
             device, mount, fstype = parts[0], parts[1], parts[2]
-            if fstype not in DISK_FS_TYPES or device in seen:
+            is_efi = fstype == "vfat" and mount == "/boot/efi"
+            if (fstype not in DISK_FS_TYPES and not is_efi) or device in seen:
                 continue
             seen.add(device)
             mounts.append((device, mount, fstype))
@@ -217,9 +218,13 @@ def _http_get_json(url: str, timeout: float) -> _HttpResult:
 def _kpi_payload(gpus: dict[str, Any], device: dict[str, Any], models: dict[str, Any]) -> dict[str, Any]:
     """Headline numbers for the merged status page, derived from one snapshot."""
 
+    deployed_models = [
+        model for model in models.values()
+        if model.get("deployed", True)
+    ]
     running = [
         model["name"]
-        for model in models.values()
+        for model in deployed_models
         if model.get("owned_running")
     ]
     util_values = [
@@ -233,7 +238,7 @@ def _kpi_payload(gpus: dict[str, Any], device: dict[str, Any], models: dict[str,
     return {
         "running": {
             "count": len(running),
-            "total": len(MODEL_ORDER),
+            "total": len(deployed_models),
             "current": running[0] if running else None,
         },
         "gpu_util": {
@@ -459,6 +464,7 @@ class StatusCollector:
             "port": spec.port,
             "health_label": spec.health_label,
             "deployment_note": spec.deployment_note,
+            "deployed": spec.deployed,
             "state": state_info,
             "health": health,
             "gpu": gpu_info,

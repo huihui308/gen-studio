@@ -101,17 +101,13 @@ def test_status_page_renders_gauges_without_nan(make_app):
 
     page = client.get("/status")
     assert page.status_code == 200
-    assert "设备仪表盘" in page.text
-    # CPU + 内存 + FakeProbe 的两块 GPU，各一张卡片
-    assert page.text.count('class="gauge-card"') == 4
-    # 至少内存与 CPU 画出了真实表盘（占位卡没有 svg class=gauge）
-    assert page.text.count('<svg class="gauge"') >= 2
-    assert "gauge-needle" in page.text
-    assert "gauge-tick" in page.text
+    assert "设备资源仪表" in page.text
+    # CPU + 内存 + FakeProbe 的两块 GPU，再加系统/数据磁盘仪表
+    assert page.text.count('class="status-mini-gauge"') >= 4
     assert "NaN" not in page.text
     assert "undefined" not in page.text
-    # FakeProbe GPU1：98% 利用率、95% 显存 → 告警级
-    assert "gauge-fill--danger" in page.text
+    # FakeProbe GPU1：98% 利用率 → 告警级
+    assert "status-mini-gauge-fill--danger" in page.text
 
 
 def test_gpu_failure_keeps_cpu_memory_and_shows_placeholder(make_app):
@@ -123,10 +119,9 @@ def test_gpu_failure_keeps_cpu_memory_and_shows_placeholder(make_app):
 
     page = client.get("/status")
     assert page.status_code == 200
-    # 显卡不可用：不画空仪表盘，只画 CPU + 内存两张
-    assert page.text.count('class="gauge-card"') == 2
-    assert page.text.count('<svg class="gauge"') == 2
-    assert "显卡仪表不可用" in page.text
+    # 显卡不可用：GPU 仪表不渲染，CPU、内存和磁盘仪表照常显示
+    assert page.text.count('class="status-mini-gauge"') >= 2
+    assert "GPU 0" not in page.text and "GPU 1" not in page.text
     assert "测试注入" in page.text
     # 原有「显卡概览」告警仍在
     assert "显卡信息不可用" in page.text
@@ -137,5 +132,5 @@ def test_status_partial_includes_gauges(client):
     login(client)
     fragment = client.get("/status/partial")
     assert fragment.status_code == 200
-    assert "设备仪表盘" in fragment.text
-    assert "gauge-grid" in fragment.text
+    assert "设备资源仪表" in fragment.text
+    assert "status-gauge-grid" in fragment.text

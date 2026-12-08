@@ -36,6 +36,7 @@ class ModelSpec:
     startup_timeout_seconds: int
     process_markers: tuple[str, ...]
     deployment_note: str
+    deployed: bool = True
 
     @property
     def health_url(self) -> str:
@@ -73,6 +74,7 @@ CATALOG: dict[str, ModelSpec] = {
         startup_timeout_seconds=1200,
         process_markers=("sglang", "MiniMax-H3"),
         deployment_note="由 h3/serve_recipe_a.sh 启动；端口 30010，监听地址由控制台按模型配置注入（默认 127.0.0.1）。",
+        deployed=False,
     ),
     "qwen-image2.0": ModelSpec(
         id="qwen-image2.0",
@@ -94,6 +96,7 @@ CATALOG: dict[str, ModelSpec] = {
         startup_timeout_seconds=600,
         process_markers=("ComfyUI/main.py", "30020"),
         deployment_note="由 qwen-image/serve.sh 启动；端口 30020，监听地址由控制台按模型配置注入（默认 127.0.0.1）。",
+        deployed=True,
     ),
 }
 

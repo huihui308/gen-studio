@@ -1,4 +1,4 @@
-{% from "_macros.html" import gauge, field_table with context %}
+{% from "_macros.html" import field_table, status_gauge with context %}
 
 {% set device = payload.get('device') or {} %}
 {% set cpu = device.get('cpu') or {'available': false, 'note': '设备数据不可用'} %}
@@ -6,11 +6,13 @@
 {% set disk = device.get('disk') or {'available': false, 'note': '设备数据不可用', 'items': []} %}
 {% set kpi = payload.kpi %}
 {% set models = payload.models %}
+{% set deployed_models = models.values() | selectattr('deployed') | list %}
 
 <section class="page-head status-page-head">
   <div>
     <p class="eyebrow">设备服务后台 · 本机部署</p>
     <h1>运行状态</h1>
+    <p class="sub">设备资源与已部署模型统一用仪表呈现</p>
   </div>
 </section>
 
@@ -28,125 +30,174 @@
       <h2 id="status-health-title">{% if payload.attention %}有 {{ payload.attention }} 个服务需要关注{% else %}设备运行正常{% endif %}</h2>
       <p>
         {% if payload.attention %}
-        部分模型服务未处于健康状态，展开下方详情查看原因
+        已部署模型或设备资源存在异常，展开详情查看原因
         {% else %}
-        {{ kpi.running.count }} / {{ kpi.running.total }} 个模型服务在线，没有需要处理的事项
+        CPU、GPU、内存与磁盘均在可观测范围内，已部署模型状态正常
         {% endif %}
       </p>
     </div>
   </div>
   <div class="status-health-score">
     <strong>{% if payload.attention %}{{ payload.attention }} 项{% else %}正常{% endif %}</strong>
-    <span>最近同步于 {{ payload.sync_ago }}</span>
+    <span>{{ kpi.running.count }} / {{ kpi.running.total }} 个已部署模型在线 · 同步于 {{ payload.sync_ago }}</span>
   </div>
 </section>
 
-<section class="status-compact-metrics" aria-label="关键资源摘要">
-  <div class="status-metric">
-    <span class="status-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 5 4-5 4z"/></svg></span>
-    <span class="status-metric-label">运行中的模型</span>
-    <strong class="status-metric-value">{{ kpi.running.count }}<small> / {{ kpi.running.total }}</small></strong>
-    <span class="status-metric-note">{{ kpi.running.current or '当前空闲' }}</span>
-  </div>
-  <div class="status-metric">
-    <span class="status-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg></span>
-    <span class="status-metric-label">GPU 平均利用率</span>
-    <strong class="status-metric-value">{% if kpi.gpu_util.available %}{{ kpi.gpu_util.percent }}%{% else %}不可用{% endif %}</strong>
-    <span class="status-metric-note">{{ '全部显卡的平均值' if kpi.gpu_util.available else '显卡数据不可用' }}</span>
-  </div>
-  <div class="status-metric">
-    <span class="status-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
-    <span class="status-metric-label">内存使用率</span>
-    <strong class="status-metric-value">{% if kpi.memory.available %}{{ kpi.memory.percent }}%{% else %}不可用{% endif %}</strong>
-    <span class="status-metric-note">
-      {% if kpi.memory.available and kpi.memory.used_gb is not none and kpi.memory.total_gb is not none %}
-      已用 {{ kpi.memory.used_gb }} / {{ kpi.memory.total_gb }} GiB
-      {% else %}—{% endif %}
-    </span>
-  </div>
-  <div class="status-metric">
-    <span class="status-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v5H5zM5 14h14v5H5z"/><path d="M8 7.5h.01M8 16.5h.01"/></svg></span>
-    <span class="status-metric-label">磁盘最高占用</span>
-    <strong class="status-metric-value">{% if kpi.disk.available %}{{ kpi.disk.percent }}%{% else %}不可用{% endif %}</strong>
-    <span class="status-metric-note">{% if kpi.disk.available %}挂载点 {{ kpi.disk.mount or '—' }}{% else %}—{% endif %}</span>
-  </div>
+<section class="status-gauge-grid" aria-label="设备资源仪表">
+  {% if cpu.available %}
+    {% set cpu_tag = '告警' if cpu.level == 'danger' else ('偏高' if cpu.level == 'warn' else '正常') %}
+    {% set cpu_tag_tone = 'danger' if cpu.level == 'danger' else ('warn' if cpu.level == 'warn' else 'ok') %}
+    {{ status_gauge(
+      'CPU',
+      cpu.percent,
+      cpu.level or 'ok',
+      (cpu.cores | string ~ ' 线程') if cpu.cores else '处理器',
+      ('负载 ' ~ (cpu.load | join(' / '))) if cpu.load and cpu.load[0] is not none else '',
+      cpu_tag,
+      cpu_tag_tone
+    ) }}
+  {% else %}
+    {{ status_gauge('CPU', none, 'danger', cpu.note, '', '不可用', 'danger') }}
+  {% endif %}
+
+  {% if payload.gpus.available %}
+    {% for gpu in payload.gpus['items'] %}
+      {% set gpu_tag = '告警' if gpu.util_tone == 'danger' else ('偏高' if gpu.util_tone == 'warn' else '正常') %}
+      {% set gpu_tag_tone = 'danger' if gpu.util_tone == 'danger' else ('warn' if gpu.util_tone == 'warn' else 'ok') %}
+      {{ status_gauge(
+        'GPU ' ~ gpu.index,
+        gpu.utilization_pct,
+        gpu.util_tone or 'ok',
+        gpu.name or ('显卡 ' ~ gpu.index),
+        ('显存 ' ~ gpu.memory_used_mb ~ ' / ' ~ gpu.memory_total_mb ~ ' MiB · ' ~ gpu.temperature_c ~ '°C')
+          if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none and gpu.temperature_c is not none
+          else '',
+        gpu_tag if gpu.utilization_pct is not none else '不可用',
+        gpu_tag_tone if gpu.utilization_pct is not none else 'danger'
+      ) }}
+    {% endfor %}
+  {% endif %}
+
+  {% if mem.available %}
+    {% set mem_tag = '告警' if mem.level == 'danger' else ('偏高' if mem.level == 'warn' else '正常') %}
+    {% set mem_tag_tone = 'danger' if mem.level == 'danger' else ('warn' if mem.level == 'warn' else 'ok') %}
+    {{ status_gauge(
+      '内存',
+      mem.percent,
+      mem.level or 'ok',
+      ((mem.used_mb / 1024) | round(1) | string ~ ' / ' ~ (mem.total_mb / 1024) | round(1) | string ~ ' GiB'),
+      ('可用 ' ~ (mem.available_mb / 1024) | round(1) | string ~ ' GiB') if mem.available_mb is not none else '',
+      mem_tag,
+      mem_tag_tone
+    ) }}
+  {% else %}
+    {{ status_gauge('内存', none, 'danger', mem.note, '', '不可用', 'danger') }}
+  {% endif %}
+
+  {% if disk.available %}
+    {% for d in disk['items'] %}
+      {% set is_system = d.mount in ('/', '/boot', '/boot/efi') %}
+      {% set disk_title = '系统盘 /' if d.mount == '/' else ('EFI 系统分区' if d.mount == '/boot/efi' else '数据盘') %}
+      {% set disk_tag = '系统' if is_system else '数据' %}
+      {% if d.available %}
+        {% set disk_usage = (d.used_mb / 1048576) | round(1) | string ~ ' / ' ~ (d.total_mb / 1048576) | round(1) | string ~ ' TiB'
+          if d.total_mb >= 1048576
+          else (d.used_mb / 1024) | round(1) | string ~ ' / ' ~ (d.total_mb / 1024) | round(1) | string ~ ' GiB' %}
+        {% set disk_tag_tone = 'danger' if d.level == 'danger' else ('warn' if d.level == 'warn' else 'ok') %}
+        {{ status_gauge(
+          disk_title,
+          d.percent,
+          d.level or 'ok',
+          d.mount,
+          disk_usage,
+          disk_tag,
+          disk_tag_tone
+        ) }}
+      {% else %}
+        {{ status_gauge(disk_title, none, 'danger', d.mount, d.note, '不可用', 'danger') }}
+      {% endif %}
+    {% endfor %}
+  {% else %}
+    {{ status_gauge('磁盘', none, 'danger', disk.note, '', '不可用', 'danger') }}
+  {% endif %}
 </section>
 
-<section class="status-model-section" aria-labelledby="model-services-title">
+<section class="status-deployed-models" aria-labelledby="deployed-models-title">
   <div class="section-head">
     <div>
-      <h2 class="section-title" id="model-services-title">模型服务</h2>
-      <p class="section-meta">显卡、显存、运行时长与入口</p>
+      <h2 class="section-title" id="deployed-models-title">已部署模型</h2>
+      <p class="section-meta">仅显示已部署模型 · {{ deployed_models | length }} 个</p>
     </div>
     <a class="status-section-link" href="/control">打开模型控制 →</a>
   </div>
 
-  <div class="status-model-grid">
-  {% for model_id, model in models.items() %}
-    {% set model_gpu = model.gpu or {} %}
-    <article class="card status-model-summary" id="status-model-{{ model_id }}">
-      <header class="status-model-head">
-        <div>
-          <p class="model-vendor">{{ model.vendor }}</p>
-          <h3 class="model-name">{{ model.name }}</h3>
-          <p class="model-summary">{{ model.summary }}</p>
-        </div>
-        <span class="pill pill-{{ model.state.tone }}">{{ model.state.label }}</span>
-      </header>
+  {% if deployed_models %}
+  <div class="status-deployed-list">
+    {% for model in deployed_models %}
+      {% set model_gpu = model.gpu or {} %}
+      {% set vram_percent = (model_gpu.memory_used_mb / model_gpu.memory_total_mb * 100)
+        if model_gpu.memory_used_mb is not none and model_gpu.memory_total_mb not in (none, 0)
+        else none %}
+      {% set vram_tone = 'danger' if vram_percent is not none and vram_percent >= 95
+        else ('warn' if vram_percent is not none and vram_percent >= 80 else 'ok') %}
+      <details class="status-deployed-model" id="status-model-{{ model.id }}">
+        <summary class="card status-model-row">
+          <div class="status-model-gauge">
+            <svg viewBox="0 0 80 64" role="img"
+                 aria-label="{{ model.name }} 显存使用率 {% if vram_percent is not none %}{{ vram_percent | round(1) }}%{% else %}不可用{% endif %}">
+              <circle class="status-mini-gauge-track" cx="40" cy="40" r="28" pathLength="100"
+                      stroke-dasharray="75 25" transform="rotate(135 40 40)"></circle>
+              {% if vram_percent is not none %}
+              <circle class="status-mini-gauge-fill status-mini-gauge-fill--{{ vram_tone }}"
+                      cx="40" cy="40" r="28" pathLength="100"
+                      stroke-dasharray="{{ (vram_percent * 0.75) | round(2) }} 100"
+                      transform="rotate(135 40 40)"></circle>
+              {% endif %}
+              <text class="status-mini-gauge-value status-mini-gauge-value--{{ vram_tone }}"
+                    x="40" y="43">{% if vram_percent is not none %}{{ vram_percent | round(0) | int }}%{% else %}—{% endif %}</text>
+              <text class="status-mini-gauge-unit" x="40" y="54">VRAM</text>
+            </svg>
+            <span>
+              {% if model_gpu.memory_used_mb is not none and model_gpu.memory_total_mb is not none %}
+              {{ (model_gpu.memory_used_mb / 1024) | round(1) }} / {{ (model_gpu.memory_total_mb / 1024) | round(1) }} GiB
+              {% else %}显存不可用{% endif %}
+            </span>
+          </div>
 
-      <div class="status-model-stats">
-        <div>
-          <span>显卡</span>
-          <strong>
-            {% if model_gpu.available and model_gpu.index is not none %}
-            GPU {{ model_gpu.index }}
-            {% elif model.state.gpu_index is not none %}
-            GPU {{ model.state.gpu_index }}
-            {% else %}—{% endif %}
-          </strong>
-        </div>
-        <div>
-          <span>显存</span>
-          <strong>
-            {% if model_gpu.memory_used_mb is not none and model_gpu.memory_total_mb is not none %}
-            {{ (model_gpu.memory_used_mb / 1024) | round(1) }} / {{ (model_gpu.memory_total_mb / 1024) | round(1) }} GiB
-            {% else %}—{% endif %}
-          </strong>
-        </div>
-        <div>
-          <span>运行时长</span>
-          <strong>{{ model.state.uptime_label or '—' }}</strong>
-        </div>
-        <div>
-          <span>服务端口</span>
-          <strong class="mono">:{{ model.port }} · {{ '监听中' if model.state.port_open else '未监听' }}</strong>
-        </div>
-      </div>
+          <div class="status-model-copy">
+            <div class="status-model-name-line">
+              <span class="live-dot" aria-hidden="true"></span>
+              <h3>{{ model.name }}</h3>
+            </div>
+            <p class="mono">{{ model.id }} · {% if model.state.gpu_index is not none %}GPU {{ model.state.gpu_index }}{% else %}未分配显卡{% endif %}</p>
+            <dl class="status-model-facts">
+              <div><dt>运行时长</dt><dd>{{ model.state.uptime_label or '—' }}</dd></div>
+              <div><dt>GPU 利用率</dt><dd>{% if model_gpu.utilization_pct is not none %}{{ model_gpu.utilization_pct }}%{% else %}—{% endif %}</dd></div>
+              <div><dt>显存</dt><dd>{% if model_gpu.memory_used_mb is not none and model_gpu.memory_total_mb is not none %}{{ model_gpu.memory_used_mb }} / {{ model_gpu.memory_total_mb }} MiB{% else %}—{% endif %}</dd></div>
+              <div><dt>服务端口</dt><dd class="mono">:{{ model.port }} · {{ '监听中' if model.state.port_open else '未监听' }}</dd></div>
+            </dl>
+          </div>
 
-      {% if model.state.note %}<p class="status-model-note">{{ model.state.note }}</p>{% endif %}
-
-      <details class="status-model-details">
-        <summary>
-          <span>完整运行指标与日志</span>
-          <span class="status-details-hint">进程、端口、后端能力与最近日志</span>
+          <div class="status-model-side">
+            <span class="pill pill-{{ model.state.tone }}">{{ model.state.label }}</span>
+            <span>{% if model.log_available %}最近日志可用{% else %}日志不可用{% endif %}</span>
+            <span class="status-model-detail-label">模型详情 <b aria-hidden="true">+</b></span>
+          </div>
         </summary>
+
         <div class="status-model-detail-body">
+          {% if model.state.note %}<p class="status-model-note">{{ model.state.note }}</p>{% endif %}
           <dl class="facts-row">
             <div><dt>进程</dt><dd>{% if model.state.pid %}<span class="mono">PID {{ model.state.pid }}</span>{% else %}—{% endif %}</dd></div>
             {% if model.state.unit_name %}<div><dt>systemd 单元</dt><dd class="mono">{{ model.state.unit_name }}</dd></div>{% endif %}
-            <div><dt>显卡</dt><dd>{% if model.state.gpu_index is not none %}GPU {{ model.state.gpu_index }}{% if model.state.gpu_source %}<span class="fact-note">{{ model.state.gpu_source }}</span>{% endif %}{% else %}—{% endif %}</dd></div>
             <div><dt>启动时间</dt><dd>{% if model.state.started_at %}<time class="mono" datetime="{{ model.state.started_at }}">{{ model.state.started_at }}</time>{% else %}—{% endif %}</dd></div>
-            <div><dt>运行时长</dt><dd>{% if model.state.uptime_label %}{{ model.state.uptime_label }}{% else %}—{% endif %}</dd></div>
-            <div><dt>服务端口</dt><dd class="mono">端口 {{ model.port }} · {{ '监听中' if model.state.port_open else '未监听' }}</dd></div>
             <div><dt>访问地址</dt><dd class="mono">{{ model.access_host or '—' }}{% if model.access_host %}<span class="fact-note">（配置，下次启动生效）</span>{% endif %}</dd></div>
             <div><dt>后端</dt><dd>{{ model.backend }}</dd></div>
           </dl>
-
           <div class="field-groups">
             {{ field_table(model.runtime_fields, '运行指标') }}
             {{ field_table(model.capability_fields, '能力与运行期信息') }}
           </div>
-
           <details class="log-box">
             <summary>
               最近日志
@@ -158,69 +209,27 @@
             <p class="hint">日志不可用：该模型当前未运行，或无法定位其日志文件。</p>
             {% endif %}
           </details>
-
           <p class="deployment-note">{{ model.deployment_note }}</p>
         </div>
       </details>
-    </article>
-  {% endfor %}
+    {% endfor %}
   </div>
+  {% else %}
+  <div class="status-empty">
+    <strong>暂无已部署模型</strong>
+    <span>部署模型后会在这里显示独立的整行仪表。</span>
+  </div>
+  {% endif %}
 </section>
 
 <details class="card status-resource-details">
   <summary>
     <span>
       <strong>资源与诊断</strong>
-      <small>CPU、内存、显卡、磁盘与全部运行表格</small>
+      <small>展开查看磁盘明细与显卡概览</small>
     </span>
   </summary>
   <div class="status-resource-body">
-    <section class="status-detail-section" aria-labelledby="device-gauges-title">
-      <div class="section-head">
-        <h2 class="section-title" id="device-gauges-title">设备仪表盘</h2>
-        <p class="section-meta">CPU / 内存 / 显卡实时采样 · 每 5 秒刷新</p>
-      </div>
-      <div class="gauge-grid">
-        {{ gauge(
-            'CPU',
-            cpu.percent if cpu.available else none,
-            cpu.level or 'ok',
-            (cpu.percent | string ~ '%') if cpu.available else '—',
-            ((cpu.cores | string ~ ' 线程 · 负载 ' ~ (cpu.load | join(' / ')))
-              if cpu.available and cpu.cores and cpu.load[0] is not none
-              else ((cpu.cores | string ~ ' 线程') if cpu.cores else '—')),
-            warn=none if cpu.available else cpu.note
-        ) }}
-        {{ gauge(
-            '内存',
-            mem.percent if mem.available else none,
-            mem.level or 'ok',
-            (mem.percent | string ~ '%') if mem.available else '—',
-            ('已用 ' ~ (mem.used_mb / 1024) | round(1) ~ ' / ' ~ (mem.total_mb / 1024) | round(1)
-             ~ ' GiB · 可用 ' ~ (mem.available_mb / 1024) | round(1) ~ ' GiB') if mem.available else '—',
-            warn=('Swap ' ~ (mem.swap_used_mb / 1024) | round(1) ~ ' / ' ~ (mem.swap_total_mb / 1024) | round(1)
-                  ~ ' GiB 已用尽') if mem.available and mem.swap_level == 'danger' else none
-        ) }}
-        {% if payload.gpus.available %}
-        {% for gpu in payload.gpus['items'] %}
-        {{ gauge(
-            'GPU ' ~ gpu.index,
-            gpu.utilization_pct if gpu.utilization_pct is not none else none,
-            gpu.util_tone or 'ok',
-            (gpu.utilization_pct | string ~ '%') if gpu.utilization_pct is not none else '—',
-            (gpu.name ~ ' · 显存 ' ~ gpu.memory_used_mb ~ ' / ' ~ gpu.memory_total_mb ~ ' MiB · '
-             ~ gpu.temperature_c ~ '°C') if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none and gpu.temperature_c is not none
-              else (gpu.name or 'GPU ' ~ gpu.index),
-            bar_pct=gpu.vram_percent, bar_tone=gpu.vram_tone or 'ok'
-        ) }}
-        {% endfor %}
-        {% endif %}
-      </div>
-      {% if not payload.gpus.available %}
-      <p class="hint hint-warn">显卡仪表不可用：{{ payload.gpus.error }}。CPU 与内存仪表不受影响。</p>
-      {% endif %}
-    </section>
-
     <section class="status-detail-section" aria-labelledby="disk-overview-title">
       <div class="section-head">
         <h2 class="section-title" id="disk-overview-title">磁盘空间</h2>

@@ -61,10 +61,12 @@ def test_collect_includes_device_kpi(make_app):
     app = make_app()
     payload = app.state.collector.collect()
     assert set(payload) == {"generated_at", "generated_at_local", "gpus", "device", "models", "kpi"}
-    assert payload["kpi"]["running"] == {"count": 0, "total": 2, "current": None}
+    assert payload["kpi"]["running"] == {"count": 0, "total": 1, "current": None}
     assert payload["kpi"]["gpu_util"]["available"] is True
     assert payload["kpi"]["memory"]["available"] is True
     assert payload["kpi"]["disk"]["available"] is True
+    assert payload["models"]["minimax-h3"]["deployed"] is False
+    assert payload["models"]["qwen-image2.0"]["deployed"] is True
 
 
 def test_collect_kpi_does_not_count_loading_model(make_app, monkeypatch):
@@ -129,17 +131,17 @@ def test_status_page_renders_health_first_dashboard(client):
     assert "<h1>运行状态</h1>" in page.text
     assert "设备服务后台" in page.text
     assert "设备运行正常" in page.text
-    assert "模型服务" in page.text
-    assert "MiniMax H3" in page.text
+    assert "已部署模型" in page.text
+    assert "MiniMax H3" not in page.text
     assert "Qwen-Image-2.1-Turbo" in page.text
-    assert "运行中的模型" in page.text
-    assert "GPU 平均利用率" in page.text
-    assert "内存使用率" in page.text
-    assert "磁盘最高占用" in page.text
+    assert "CPU" in page.text
+    assert "GPU 0" in page.text
+    assert "GPU 1" in page.text
+    assert "内存" in page.text
     assert "最近活动" not in page.text
-    assert page.text.count('class="gauge-card"') == 4
     assert page.text.count("data-status-tab=") == 0
-    assert page.text.count("完整运行指标与日志") == 2
+    assert page.text.count("status-model-row") == 1
+    assert page.text.count('class="status-gauge-card"') >= 7
     assert "/static/status.js" in page.text
     assert "/static/overview.js" not in page.text
     assert 'id="status-root"' in page.text
@@ -152,8 +154,8 @@ def test_status_partial_is_body_only_and_has_dashboard(client):
     page = client.get("/status/partial")
     assert page.status_code == 200
     assert "<html" not in page.text
-    assert "运行中的模型" in page.text
-    assert "完整运行指标与日志" in page.text
+    assert "已部署模型" in page.text
+    assert "模型详情" in page.text
     assert "资源与诊断" in page.text
 
 
@@ -161,15 +163,15 @@ def test_status_page_keeps_secondary_details_collapsed(client):
     login(client)
     page = client.get("/status")
     details = _details(page.text)
-    model_details = [item for item in details if "status-model-details" in item["classes"]]
+    model_details = [item for item in details if "status-deployed-model" in item["classes"]]
     resource_details = [item for item in details if "status-resource-details" in item["classes"]]
 
-    assert len(model_details) == 2
+    assert len(model_details) == 1
     assert len(resource_details) == 1
     assert all(item["open"] is False for item in model_details)
     assert resource_details[0]["open"] is False
     assert all("运行指标" in item["text"] and "最近日志" in item["text"] for item in model_details)
-    assert all(label in resource_details[0]["text"] for label in ("设备仪表盘", "磁盘空间", "显卡概览"))
+    assert all(label in resource_details[0]["text"] for label in ("磁盘空间", "显卡概览"))
 
 
 def test_status_marks_unavailable_gpu(make_app):
@@ -281,8 +283,8 @@ def test_status_page_orders_health_before_collapsed_diagnostics(client):
 
     markers = [
         "status-health-hero",
-        "status-compact-metrics",
-        "status-model-grid",
+        "status-gauge-grid",
+        "status-deployed-models",
         "status-resource-details",
     ]
     order = [
@@ -290,11 +292,23 @@ def test_status_page_orders_health_before_collapsed_diagnostics(client):
         for marker in markers
     ]
     assert order == sorted(order)
-    assert 'class="status-main"' not in text
-    assert 'class="status-side"' not in text
     assert 'class="status-tabs"' not in text
 
     partial = client.get("/status/partial")
     assert "<html" not in partial.text
     assert 'id="status-root"' not in partial.text
     assert "资源与诊断" in partial.text and "磁盘空间" in partial.text
+
+
+def test_header_fields_ignore_undeployed_model_errors():
+    from app.main import _header_fields
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    payload = {
+        "generated_at": now,
+        "models": {
+            "hidden": {"deployed": False, "state": {"tone": "danger"}},
+            "visible": {"deployed": True, "state": {"tone": "success"}},
+        },
+    }
+    assert _header_fields(payload)["attention"] == 0

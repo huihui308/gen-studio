@@ -167,7 +167,8 @@ def _header_fields(payload: dict) -> dict:
     attention = sum(
         1
         for model in payload.get("models", {}).values()
-        if (model.get("state") or {}).get("tone") == "danger"
+        if model.get("deployed", True)
+        and (model.get("state") or {}).get("tone") == "danger"
     )
     try:
         generated_at = datetime.fromisoformat(

@@ -1859,6 +1859,15 @@ html[data-theme="dark"] .console-shell {
   }
 }
 
+@media (max-width: 760px) {
+  .console-sidebar .nav {
+    order: 0;
+    width: auto;
+    gap: 12px;
+    overflow: visible;
+  }
+}
+
 @media (max-width: 680px) {
   .console-sidebar {
     width: 60px;

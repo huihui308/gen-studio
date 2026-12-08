@@ -19,6 +19,7 @@ from pathlib import Path
 
 DEFAULT_HOST = "100.87.176.67"
 DEFAULT_PORT = 4096
+DEFAULT_WORKDIR = Path("/mnt/sdb1/agent/david-wiki")
 PORT = DEFAULT_PORT
 UNIT = "opencode.service"
 AUTH_USERNAME = "opencode"
@@ -26,6 +27,7 @@ PASSWORD_KEY = "OPENCODE_PASSWORD"
 PASSWORD_ALIAS = "OPENCODE_SERVER_PASSWORD"
 HOST_KEY = "GEN_STUDIO_OPENCODE_HOST"
 PORT_KEY = "GEN_STUDIO_OPENCODE_PORT"
+WORKDIR_KEY = "GEN_STUDIO_OPENCODE_WORKDIR"
 ACTIONS = {"start", "stop", "restart"}
 AUTOSTART_ACTIONS = {"enable", "disable"}
 STARTING = {"activating", "start-pre", "start", "start-post", "reload", "auto-restart"}
@@ -56,6 +58,7 @@ class OpencodeConfig:
     password: str
     host: str
     port: int
+    workdir: Path
 
 
 def config_path(default_dir: Path) -> Path:
@@ -122,7 +125,17 @@ def _config_from_values(env_file: Path, values: dict[str, str]) -> OpencodeConfi
         raise OpencodeConfigError(f"{env_file} 中的端口无效：{raw_port}") from exc
     if not 1 <= port <= 65535:
         raise OpencodeConfigError(f"{env_file} 中的端口超出范围：{port}")
-    return OpencodeConfig(env_file=Path(env_file), password=password, host=host, port=port)
+    raw_workdir = (values.get(WORKDIR_KEY) or str(DEFAULT_WORKDIR)).strip()
+    workdir = Path(raw_workdir).expanduser()
+    if not workdir.is_absolute():
+        raise OpencodeConfigError(f"{env_file} 中的会话目录必须是绝对路径")
+    return OpencodeConfig(
+        env_file=Path(env_file),
+        password=password,
+        host=host,
+        port=port,
+        workdir=workdir,
+    )
 
 
 def read_config(env_file: Path) -> OpencodeConfig:
@@ -150,6 +163,7 @@ def ensure_config(env_file: Path) -> OpencodeConfig:
         PASSWORD_KEY: secrets.token_urlsafe(32),
         HOST_KEY: DEFAULT_HOST,
         PORT_KEY: str(DEFAULT_PORT),
+        WORKDIR_KEY: str(DEFAULT_WORKDIR),
     }
     _write_env(env_file, values)
     return _config_from_values(env_file, values)
@@ -425,6 +439,7 @@ def collect(env_file: Path) -> dict:
         "password": config.password,
         "username": AUTH_USERNAME,
         "url": f"http://{config.host}:{config.port}",
+        "workdir": str(config.workdir),
         "health": _health(
             installed=installed,
             active=active,
@@ -524,6 +539,7 @@ def reset_password(env_file: Path) -> OpencodeConfig:
         PASSWORD_KEY: secrets.token_urlsafe(32),
         HOST_KEY: current.host,
         PORT_KEY: str(current.port),
+        WORKDIR_KEY: str(current.workdir),
     }
     _write_env(Path(env_file), values)
     updated = read_config(env_file)
@@ -551,6 +567,7 @@ def set_password(env_file: Path, password: str) -> OpencodeConfig:
         PASSWORD_KEY: password,
         HOST_KEY: current.host,
         PORT_KEY: str(current.port),
+        WORKDIR_KEY: str(current.workdir),
     }
     _write_env(Path(env_file), values)
     updated = read_config(env_file)

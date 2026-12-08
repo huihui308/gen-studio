@@ -388,6 +388,7 @@ web/
 
 - 页面 `/opencode`（nav「OpenCode」）以「服务 / 升级」两个 Sheet 组织。服务页显示 systemd 状态、PID、内存、重启次数、端口、版本、二进制路径和固定密码；支持启动、停止、重启、开机自启、设置自定义固定密码或随机重置。
 - 手机端连接 `http://100.87.176.67:4096`，用户名固定 `opencode`。密码首次打开页面时生成并写入 `web/data/opencode.env`（0600），后续重启保持不变；页面默认掩码，只允许登录用户显示或复制。
+- 服务默认从 `/mnt/sdb1/agent/david-wiki` 启动，OpenCode 手机端因此默认进入这个项目并显示它的历史会话；其他项目可在客户端项目列表切换。可用 `GEN_STUDIO_OPENCODE_WORKDIR` 覆盖。
 - `web/bin/opencode-service.sh` 不写死版本：依次尝试 `GEN_STUDIO_OPENCODE_BIN`、`~/.opencode/bin/opencode`、`~/.opencode/desktop-ssh/*/opencode`（版本倒序），并用 `--version` 跳过损坏候选。
 - 安装动作写入 `~/.config/systemd/user/opencode.service`，执行 `daemon-reload`、`enable` 和 `start`。unit 使用 `Restart=always`、`RestartSec=3`、`StartLimitIntervalSec=0`，systemd 本身承担看门狗；本机用户 linger 已开启，可随机器启动。
 - 升级实时查询 `https://opencode.ai/update/api/latest/cli/npm`。点击后执行官方 `opencode upgrade --method curl <version>`；安装失败不重启原服务，成功后才 `systemctl --user restart opencode.service`，并在 20 秒内用带 Basic Auth 的 `/api/info` 确认版本。
@@ -465,6 +466,7 @@ web/
 | `GEN_STUDIO_OPENCODE_ENV_FILE` | `web/data/opencode.env` | OpenCode 密码与监听地址文件路径覆盖 |
 | `GEN_STUDIO_OPENCODE_HOST` | `100.87.176.67` | 专用 OpenCode 服务监听地址 |
 | `GEN_STUDIO_OPENCODE_PORT` | `4096` | 专用 OpenCode 服务端口 |
+| `GEN_STUDIO_OPENCODE_WORKDIR` | `/mnt/sdb1/agent/david-wiki` | OpenCode 默认项目/会话目录 |
 | `GEN_STUDIO_OPENCODE_UNIT_DIR` | `~/.config/systemd/user` | systemd unit 输出目录覆盖（测试用） |
 
 运行时文件：

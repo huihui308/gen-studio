@@ -62,6 +62,7 @@
         </div>
         <div><dt>开机自启</dt><dd><span class="chip" data-state="{{ 'ok' if payload.enabled else 'idle' }}">{{ '已启用' if payload.enabled else '未启用' }}</span></dd></div>
         <div><dt>启动时间</dt><dd>{{ payload.since or '—' }}</dd></div>
+        <div><dt>会话目录</dt><dd class="mono opencode-path">{{ payload.workdir or '—' }}</dd></div>
         <div><dt>二进制</dt><dd class="mono opencode-path">{{ payload.binary or '—' }}</dd></div>
       </dl>
     </div>

@@ -4,6 +4,7 @@ set -euo pipefail
 HOME_DIR="${HOME:?HOME is required}"
 HOST="${GEN_STUDIO_OPENCODE_HOST:-100.87.176.67}"
 PORT="${GEN_STUDIO_OPENCODE_PORT:-4096}"
+WORKDIR="${GEN_STUDIO_OPENCODE_WORKDIR:-/mnt/sdb1/agent/david-wiki}"
 PASSWORD="${OPENCODE_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}"
 
 if [[ -z "$PASSWORD" ]]; then
@@ -24,8 +25,13 @@ if (( PORT < 1 || PORT > 65535 )); then
   echo "GEN_STUDIO_OPENCODE_PORT must be between 1 and 65535" >&2
   exit 64
 fi
+if [[ ! -d "$WORKDIR" ]]; then
+  echo "GEN_STUDIO_OPENCODE_WORKDIR is not a directory: $WORKDIR" >&2
+  exit 66
+fi
 
 export OPENCODE_PASSWORD="$PASSWORD"
+cd "$WORKDIR"
 
 candidates=()
 if [[ -n "${GEN_STUDIO_OPENCODE_BIN:-}" ]]; then

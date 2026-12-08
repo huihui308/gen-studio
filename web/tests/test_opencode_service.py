@@ -30,6 +30,7 @@ def test_ensure_config_creates_fixed_0600_password(tmp_path):
     assert len(first.password) >= 32
     assert first.host == "100.87.176.67"
     assert first.port == 4096
+    assert first.workdir == Path("/mnt/sdb1/agent/david-wiki")
     assert env_file.stat().st_mode & 0o777 == 0o600
 
 
@@ -50,6 +51,7 @@ def test_read_config_accepts_server_password_alias_and_ignores_junk(tmp_path):
                 "OPENCODE_SERVER_PASSWORD=legacy-secret",
                 "GEN_STUDIO_OPENCODE_HOST=127.0.0.1",
                 "GEN_STUDIO_OPENCODE_PORT=5000",
+                "GEN_STUDIO_OPENCODE_WORKDIR=/tmp/session-project",
                 "",
             ]
         ),
@@ -62,6 +64,7 @@ def test_read_config_accepts_server_password_alias_and_ignores_junk(tmp_path):
     assert config.password == "legacy-secret"
     assert config.host == "127.0.0.1"
     assert config.port == 5000
+    assert config.workdir == Path("/tmp/session-project")
     assert env_file.stat().st_mode & 0o777 == 0o600
 
 
@@ -156,6 +159,7 @@ def test_launcher_execs_stable_binary_with_host_port_and_password(tmp_path, monk
                 'if [ "${1:-}" = "--version" ]; then printf "opencode v2.5.0\\n"; exit 0; fi',
                 'printf "%s\\n" "$@" > "$HOME/called-args"',
                 'printf "%s" "$OPENCODE_PASSWORD" > "$HOME/called-password"',
+                'printf "%s" "$PWD" > "$HOME/called-workdir"',
                 "",
             ]
         ),
@@ -170,8 +174,10 @@ def test_launcher_execs_stable_binary_with_host_port_and_password(tmp_path, monk
         "OPENCODE_PASSWORD": "fixed-secret",
         "GEN_STUDIO_OPENCODE_HOST": "100.87.176.67",
         "GEN_STUDIO_OPENCODE_PORT": "4096",
+        "GEN_STUDIO_OPENCODE_WORKDIR": str(tmp_path / "session-project"),
     }
     env.pop("GEN_STUDIO_OPENCODE_BIN", None)
+    (tmp_path / "session-project").mkdir()
 
     result = subprocess.run(
         [str(Path(__file__).parents[1] / "bin/opencode-service.sh")],
@@ -192,6 +198,9 @@ def test_launcher_execs_stable_binary_with_host_port_and_password(tmp_path, monk
         "4096",
     ]
     assert (home / "called-password").read_text(encoding="utf-8") == "fixed-secret"
+    assert (home / "called-workdir").read_text(encoding="utf-8") == str(
+        tmp_path / "session-project"
+    )
     assert stable.exists()
 
 
@@ -380,6 +389,7 @@ def test_set_password_persists_exact_secret_and_restarts_active_service(
     assert updated.password != original.password
     assert updated.host == original.host
     assert updated.port == original.port
+    assert updated.workdir == original.workdir
     assert opencode_service.read_config(env_file).password == "fixed-pass-123"
     assert env_file.stat().st_mode & 0o777 == 0o600
     assert restarted == ["restart"]
@@ -397,6 +407,29 @@ def test_set_password_rejects_unsafe_or_out_of_range_values(tmp_path, value):
         opencode_service.set_password(env_file, value)
 
     assert opencode_service.read_config(env_file).password == original
+
+
+def test_launcher_rejects_missing_workdir(tmp_path):
+    env = {
+        **os.environ,
+        "HOME": str(tmp_path / "home"),
+        "OPENCODE_PASSWORD": "fixed-secret",
+        "GEN_STUDIO_OPENCODE_HOST": "100.87.176.67",
+        "GEN_STUDIO_OPENCODE_PORT": "4096",
+        "GEN_STUDIO_OPENCODE_WORKDIR": str(tmp_path / "missing-project"),
+    }
+
+    result = subprocess.run(
+        [str(Path(__file__).parents[1] / "bin/opencode-service.sh")],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=5,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "GEN_STUDIO_OPENCODE_WORKDIR" in result.stderr
 
 
 def test_is_version_rejects_command_shapes():

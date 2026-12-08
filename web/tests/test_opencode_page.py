@@ -22,6 +22,7 @@ PAYLOAD = {
     "password": "fixed-test-secret",
     "username": "opencode",
     "url": "http://100.87.176.67:4096",
+    "workdir": "/mnt/sdb1/agent/david-wiki",
     "health": {
         "tone": "ok",
         "label": "运行中",
@@ -65,6 +66,7 @@ def test_page_renders_sheet_controls_and_navigation(client, monkeypatch):
     assert 'data-opencode-tab="service"' in page.text
     assert 'data-opencode-tab="upgrade"' in page.text
     assert "http://100.87.176.67:4096" in page.text
+    assert "/mnt/sdb1/agent/david-wiki" in page.text
     assert 'data-password="fixed-test-secret"' in page.text
     assert 'action="/opencode/password"' in page.text
     assert "保存固定密码" in page.text

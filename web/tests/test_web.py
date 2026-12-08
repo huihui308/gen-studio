@@ -952,3 +952,8 @@ def test_sidebar_brand_overrides_do_not_leak_to_login(client):
     css = client.get("/static/app.css").text
     assert ".console-sidebar .brand-name {" in css
     assert ".console-sidebar .brand-sub {" in css
+
+
+def test_sidebar_nav_keeps_rail_order_on_mobile(client):
+    css = client.get("/static/app.css").text
+    assert "@media (max-width: 760px) {\n  .console-sidebar .nav {" in css

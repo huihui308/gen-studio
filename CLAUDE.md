@@ -8,6 +8,12 @@
 - 生图发请求：另开终端 `cd qwen-image && ./t2i.py --width 1024 --height 1024 --prompt "..."`（产物落 `qwen-image/output/`）
 - 运行资产（`h3/{env,env312,models,output,outputs,inputs,logs}/`、`qwen-image/{env,ComfyUI,output,temp,logs}/`、`web/{.venv,data}/`）不入 git
 
+## 分支与发布流程
+
+- 默认在 `develop` 分支开发，新功能、修复和文档变更先提交到 `develop`。
+- 开发完成并通过测试后，再将 `develop` 合并到 `master`。
+- `master` 保持可发布状态；除非用户明确要求，不直接在 `master` 上开发或提交。
+
 ## 记忆查找顺序
 
 > 下面两行用 `@` 导入 second-brain 索引到本文件，随会话自动加载。改内容请编辑 second-brain/ 源文件，勿在此维护副本。

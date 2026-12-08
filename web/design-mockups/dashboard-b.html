@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 B · 服务控制</title>
+<style>
+:root{--bg:#e7ede9;--card:#f8faf8;--ink:#17372e;--muted:#71847c;--line:#dce5df;--green:#155c49;--green-2:#2a765f;--soft:#dcece5;--red:#c65a57;--shadow:0 12px 30px rgba(26,68,53,.08)}
+*{box-sizing:border-box}
+body{margin:0;background:#cfd8d2;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI","Noto Sans SC",sans-serif}
+button{font:inherit}
+.app{display:flex;min-height:100vh;margin:14px;border-radius:26px;overflow:hidden;background:var(--bg);box-shadow:0 28px 80px rgba(18,44,35,.22)}
+.rail{width:74px;background:var(--green);display:flex;flex-direction:column;align-items:center;padding:20px 0 18px;color:#fff}
+.brand{font-size:13px;font-weight:700;margin-bottom:34px;letter-spacing:.06em}
+.nav{display:flex;flex-direction:column;gap:14px;align-items:center}
+.nav button{position:relative;width:42px;height:42px;border:0;border-radius:14px;background:transparent;color:#d4e8e1;display:grid;place-items:center}
+.nav button.active{background:#fff;color:var(--green)}
+.nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.badge{position:absolute;right:2px;top:3px;width:7px;height:7px;background:#ee6b68;border-radius:50%;border:2px solid var(--green)}
+.logout{margin-top:auto}
+.main{flex:1;min-width:0;padding:24px 26px 28px}
+header{display:flex;justify-content:space-between;gap:24px;margin-bottom:22px}
+.eyebrow{color:var(--muted);font-size:13px;margin:0 0 7px}
+h1{font-size:32px;line-height:1.1;margin:0 0 9px;letter-spacing:-.04em;font-weight:650}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.user{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:650}
+.avatar{width:39px;height:39px;border-radius:50%;background:linear-gradient(145deg,#173f35,#78998d);color:#fff;display:grid;place-items:center;font-size:12px}
+.card{background:var(--card);border:1px solid rgba(213,224,217,.85);border-radius:20px;box-shadow:var(--shadow)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px}
+.hero{padding:24px;background:var(--green);color:#fff;border:0;display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:16px}
+.hero .label{font-size:12px;color:#c5ddd5;margin-bottom:7px}
+.hero h2{font-size:23px;margin:0 0 5px}
+.hero p{margin:0;color:#c9dfd8;font-size:13px}
+.health{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:15px;background:rgba(255,255,255,.12);white-space:nowrap}
+.health-dot{width:10px;height:10px;border-radius:50%;background:#e9f6f1;box-shadow:0 0 0 5px rgba(255,255,255,.15)}
+.health strong{display:block;font-size:13px}
+.health span{font-size:11px;color:#c8ded7}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.toolbar h2{font-size:18px;margin:0}
+.filter{display:flex;gap:7px}
+.filter span{padding:7px 11px;border-radius:10px;color:var(--muted);font-size:12px}
+.filter .active{background:#fff;color:var(--green);font-weight:650}
+.services{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.service{padding:18px;min-height:156px}
+.service-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:22px}
+.icon{width:39px;height:39px;border-radius:13px;background:var(--soft);color:var(--green);display:grid;place-items:center}
+.icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8}
+.state{font-size:11px;color:var(--green-2);background:var(--soft);padding:4px 8px;border-radius:999px;height:fit-content}
+.state.warn{color:#9a6c30;background:#f1e8da}
+.state.off{color:#737f7a;background:#e9edeb}
+.service h3{font-size:15px;margin:0 0 6px}
+.service p{font-size:12px;color:var(--muted);margin:0;line-height:1.5}
+.service-foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding-top:13px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.open{color:var(--green);font-weight:650}
+.lower{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px}
+.panel{padding:20px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.panel-title{font-size:16px;font-weight:650}
+.panel-link{font-size:12px;color:var(--green);font-weight:650}
+.resource{display:grid;grid-template-columns:110px 1fr 54px;gap:12px;align-items:center;margin:14px 0}
+.resource-name{font-size:12px;font-weight:650}
+.bar{height:9px;background:#e5ece8;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green-2);border-radius:999px}
+.resource-value{font-size:11px;color:var(--muted);text-align:right}
+.log{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.log:first-of-type{border-top:0;padding-top:0}
+.log-mark{width:29px;height:29px;border-radius:9px;background:#edf2ef;color:var(--green);display:grid;place-items:center;font-size:12px;flex:none}
+.log-title{font-size:12px;font-weight:650}
+.log-time{font-size:11px;color:var(--muted);margin-top:3px}
+.side{display:flex;flex-direction:column;gap:16px}
+.quick{padding:20px}
+.quick h2{font-size:16px;margin:0 0 16px}
+.quick button{width:100%;display:flex;align-items:center;gap:11px;border:1px solid var(--line);background:#fff;border-radius:13px;padding:12px;margin-top:9px;color:var(--ink);text-align:left;cursor:pointer}
+.quick button:first-of-type{margin-top:0}
+.quick button.primary{background:var(--green);border-color:var(--green);color:#fff}
+.quick-icon{width:30px;height:30px;border-radius:9px;background:#eaf2ee;color:var(--green);display:grid;place-items:center}
+.quick button.primary .quick-icon{background:rgba(255,255,255,.15);color:#fff}
+.quick-name{font-size:12px;font-weight:650;flex:1}
+.quick-arrow{font-size:15px;opacity:.6}
+.notice{padding:20px}
+.notice h2{font-size:16px;margin:0 0 14px}
+.notice-row{display:flex;gap:11px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.notice-row:first-of-type{border-top:0;padding-top:0}
+.notice-dot{width:8px;height:8px;background:#d19b4b;border-radius:50%;margin-top:5px;flex:none}
+.notice-name{font-size:12px;font-weight:650}
+.notice-note{font-size:11px;color:var(--muted);margin-top:3px}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.services{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.app{margin:0;border-radius:0}.rail{display:none}.main{padding:18px}h1{font-size:27px}.services,.side,.lower{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">设备云</div>
+    <nav class="nav">
+      <button title="运行状态"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></button>
+      <button class="active" title="服务控制"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5M8 17h3"/></svg></button>
+      <button title="视频生成"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="m18.5 16 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/></svg><span class="badge"></span></button>
+      <button title="API Keys"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 2 2m-5 1 2 2"/></svg></button>
+      <button title="DSH Web"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h10M7 13h6"/></svg><span class="badge"></span></button>
+      <button title="OpenCode"><svg viewBox="0 0 24 24"><path d="m8 9-4 3 4 3m8-6 4 3-4 3m-3-9-2 12"/></svg></button>
+      <button title="设置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.7a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.7a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg></button>
+    </nav>
+    <button class="nav logout" title="退出登录"><svg viewBox="0 0 24 24"><path d="M10 5H5v14h5m4-4 4-3-4-3m4 3H9"/></svg></button>
+  </aside>
+  <main class="main">
+    <header>
+      <div><p class="eyebrow">设备服务后台 · 控制中心</p><h1>服务与入口</h1><p class="sub">所有设备服务集中管理 · 最近同步于 4 分钟前</p></div>
+      <div class="user"><div class="avatar">AD</div><span>管理员</span></div>
+    </header>
+
+    <div class="layout">
+      <section>
+        <article class="card hero">
+          <div><div class="label">设备总体状态</div><h2>设备运行正常</h2><p>7 个服务在线，存储与 GPU 均在预期范围内。</p></div>
+          <div class="health"><span class="health-dot"></span><div><strong>健康度 96%</strong><span>最后检查 4 分钟前</span></div></div>
+        </article>
+
+        <div class="toolbar"><h2>服务入口</h2><div class="filter"><span class="active">全部 8</span><span>运行中 7</span><span>需关注 1</span></div></div>
+        <div class="services">
+          <article class="card service"><div class="service-top"><div class="icon">◉</div><span class="state">运行中</span></div><h3>运行状态</h3><p>统一查看模型、GPU、存储、服务后端与最近日志。</p><div class="service-foot"><span>每 5 秒刷新</span><span class="open">打开 →</span></div></article>
+          <article class="card service"><div class="service-top"><div class="icon">▦</div><span class="state">运行中</span></div><h3>模型控制</h3><p>切换模型访问地址，查看服务状态和模型配置。</p><div class="service-foot"><span>3 个模型</span><span class="open">打开 →</span></div></article>
+          <article class="card service"><div class="service-top"><div class="icon">✦</div><span class="state">运行中</span></div><h3>视频生成</h3><p>创建、查看和管理视频生成任务。</p><div class="service-foot"><span>2 个任务运行中</span><span class="open">打开 →</span></div></article>
+          <article class="card service"><div class="service-top"><div class="icon">◫</div><span class="state">运行中</span></div><h3>图像生成</h3><p>创建、查看和管理图像生成任务。</p><div class="service-foot"><span>最近 428 ms</span><span class="open">打开 →</span></div></article>
+          <article class="card service"><div class="service-top"><div class="icon">⌘</div><span class="state">运行中</span></div><h3>API Keys</h3><p>管理模型服务访问密钥与凭据状态。</p><div class="service-foot"><span>4 个密钥</span><span class="open">打开 →</span></div></article>
+          <article class="card service"><div class="service-top"><div class="icon">▤</div><span class="state warn">需确认</span></div><h3>DSH Web</h3><p>服务状态、访问入口、启动令牌与版本升级。</p><div class="service-foot"><span>端口已监听</span><span class="open">打开 →</span></div></article>
+          <article class="card service"><div class="service-top"><div class="icon">&lt;/&gt;</div><span class="state">运行中</span></div><h3>OpenCode</h3><p>设备内代码代理与自动化工作入口。</p><div class="service-foot"><span>本机服务</span><span class="open">打开 →</span></div></article>
+          <article class="card service"><div class="service-top"><div class="icon">⚙</div><span class="state off">已配置</span></div><h3>设置</h3><p>密码、访问设置和控制台基础配置。</p><div class="service-foot"><span>单用户模式</span><span class="open">打开 →</span></div></article>
+        </div>
+
+        <div class="lower">
+          <article class="card panel"><div class="panel-head"><div class="panel-title">资源占用</div><span class="panel-link">查看运行状态 →</span></div>
+            <div class="resource"><span class="resource-name">GPU 显存</span><div class="bar"><i style="width:76%"></i></div><span class="resource-value">18.4 GB</span></div>
+            <div class="resource"><span class="resource-name">系统内存</span><div class="bar"><i style="width:61%"></i></div><span class="resource-value">19.6 GB</span></div>
+            <div class="resource"><span class="resource-name">磁盘空间</span><div class="bar"><i style="width:68%"></i></div><span class="resource-value">684 GB</span></div>
+            <div class="resource"><span class="resource-name">任务队列</span><div class="bar"><i style="width:34%"></i></div><span class="resource-value">3 / 12</span></div>
+          </article>
+          <article class="card panel"><div class="panel-head"><div class="panel-title">最近活动</div><span class="panel-link">全部记录 →</span></div>
+            <div class="log"><div class="log-mark">↓</div><div><div class="log-title">视频任务完成</div><div class="log-time">今天 09:42 · 1080p</div></div></div>
+            <div class="log"><div class="log-mark">↻</div><div><div class="log-title">模型配置已同步</div><div class="log-time">今天 08:16 · 自动</div></div></div>
+            <div class="log"><div class="log-mark">✓</div><div><div class="log-title">系统备份成功</div><div class="log-time">昨天 23:00</div></div></div>
+          </article>
+        </div>
+      </section>
+
+      <aside class="side">
+        <article class="card quick"><h2>快捷操作</h2>
+          <button class="primary"><span class="quick-icon">＋</span><span class="quick-name">创建生成任务</span><span class="quick-arrow">→</span></button>
+          <button><span class="quick-icon">↻</span><span class="quick-name">刷新服务状态</span><span class="quick-arrow">→</span></button>
+          <button><span class="quick-icon">⌘</span><span class="quick-name">打开 OpenCode</span><span class="quick-arrow">→</span></button>
+          <button><span class="quick-icon">⚙</span><span class="quick-name">打开设置</span><span class="quick-arrow">→</span></button>
+        </article>
+        <article class="card notice"><h2>需要关注</h2>
+          <div class="notice-row"><span class="notice-dot"></span><div><div class="notice-name">确认 DSH Web 入口</div><div class="notice-note">启动令牌已生成，建议检查访问地址。</div></div></div>
+          <div class="notice-row"><span class="notice-dot" style="background:#63a88d"></span><div><div class="notice-name">生成任务队列</div><div class="notice-note">3 个任务等待处理，预计 12 分钟。</div></div></div>
+        </article>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

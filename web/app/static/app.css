@@ -1,38 +1,40 @@
-/* Gen Studio — business-style console.
-   Palette: deep navy structure, restrained steel-blue actions, muted gold
-   accents. No external fonts or assets (CSP stays strict). */
+/* Gen Studio — Foundra-inspired device service console.
+   Palette: muted sage workspace, deep device-green structure, white cards.
+   No external fonts or assets (CSP stays strict). */
 
 :root {
-  --navy-950: #080f1c;
-  --navy-900: #0c1726;
-  --navy-800: #132238;
-  --navy-700: #1c3350;
-  --ink: #e7eef8;
-  --ink-2: #b4c4d8;
-  --muted: #8a9fb6;
-  --muted-2: #687d94;
-  --line: #21324a;
-  --line-strong: #304763;
-  --bg: #0a1120;
-  --surface: #101a2b;
-  --surface-2: #16233a;
-  --accent: #3f7fbf;
-  --accent-strong: #336fa8;
-  --gold: #c9a45c;
-  --gold-deep: #dcc08a;
-  --success: #34d399;
-  --success-bg: #0f2a24;
-  --success-line: #1f5c4a;
-  --warning: #f5b544;
-  --warning-bg: #2a2210;
-  --warning-line: #6a5220;
-  --danger: #f07474;
-  --danger-bg: #2a1517;
-  --danger-line: #6b2b31;
+  --navy-950: #145b48;
+  --navy-900: #175f4c;
+  --navy-800: #24715b;
+  --navy-700: #347d67;
+  --ink: #18342d;
+  --ink-2: #4f665e;
+  --muted: #71847c;
+  --muted-2: #8b9b95;
+  --line: #dce5df;
+  --line-strong: #c6d5cd;
+  --bg: #e8ede9;
+  --surface: #fbfcfb;
+  --surface-2: #eef3f0;
+  --accent: #145b48;
+  --accent-strong: #0f493b;
+  --device-green: #145b48;
+  --gold: #bd873d;
+  --gold-deep: #a67536;
+  --success: #2f8067;
+  --success-bg: #e1f0e9;
+  --success-line: #b9d9cb;
+  --warning: #a87532;
+  --warning-bg: #f5ebdd;
+  --warning-line: #e3cda9;
+  --danger: #b84f52;
+  --danger-bg: #f8e4e4;
+  --danger-line: #e7babc;
   --radius: 8px;
   --radius-lg: 10px;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 44px -26px rgba(0, 0, 0, 0.85);
+  --shadow-sm: 0 1px 2px rgba(31, 65, 53, 0.06);
+  --shadow-md: 0 1px 2px rgba(31, 65, 53, 0.06), 0 18px 44px -26px rgba(31, 65, 53, 0.2);
+  --shadow: 0 12px 32px rgba(31, 65, 53, 0.08);
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
@@ -52,15 +54,22 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  background-image: radial-gradient(1100px 520px at 50% -220px, #16253d 0%, transparent 72%);
+  background: #cfd8d2;
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 13.5px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+.console-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 24px;
+  box-shadow: 0 24px 70px rgba(20, 55, 43, .16);
 }
 
 h1, h2, h3, p, dl, dd, ul, ol, figure {
@@ -109,20 +118,18 @@ a:hover {
 
 /* ------------------------------------------------------------------ topbar */
 .topbar {
-  background: linear-gradient(180deg, var(--navy-900), var(--navy-950));
-  border-bottom: 2px solid transparent;
-  border-image: linear-gradient(90deg, var(--gold) 0%, rgba(185, 145, 74, 0.15) 45%, transparent 100%) 1;
-  color: #e6edf6;
+  background: var(--device-green);
+  color: #fff;
 }
 
 .topbar-inner {
   display: flex;
   align-items: center;
   gap: 28px;
-  max-width: 1280px;
+  max-width: 1440px;
   margin: 0 auto;
-  height: 60px;
-  padding: 0 24px;
+  min-height: 64px;
+  padding: 10px 24px;
 }
 
 .brand {
@@ -142,12 +149,12 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid rgba(185, 145, 74, 0.65);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--gold);
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
@@ -175,7 +182,7 @@ a:hover {
 
 .brand-sub {
   font-size: 10.5px;
-  color: #8fa3ba;
+  color: #c4ddd4;
   letter-spacing: 0.16em;
 }
 
@@ -188,8 +195,8 @@ a:hover {
 .nav-link {
   display: inline-block;
   padding: 8px 12px;
-  border-radius: 4px;
-  color: #b9c7d8;
+  border-radius: 10px;
+  color: #d5e8e1;
   font-size: 13px;
   letter-spacing: 0.02em;
   text-decoration: none;
@@ -197,15 +204,15 @@ a:hover {
 }
 
 .nav-link:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.12);
   color: #fff;
   text-decoration: none;
 }
 
 .nav-link.is-active {
-  background: transparent;
-  color: #fff;
-  box-shadow: inset 0 -2px 0 var(--gold);
+  background: #fff;
+  color: var(--device-green);
+  box-shadow: none;
 }
 
 .nav-sep {
@@ -226,9 +233,9 @@ a:hover {
 .user-name {
   font-size: 12.5px;
   letter-spacing: 0.06em;
-  color: #cbd7e5;
+  color: #e4f1ec;
   padding-right: 14px;
-  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-right: 1px solid rgba(255, 255, 255, 0.24);
 }
 
 .logout-form {
@@ -239,7 +246,7 @@ a:hover {
 .page {
   flex: 1;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 34px 32px 56px;
 }
@@ -327,7 +334,7 @@ a:hover {
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 20px 32px 34px;
   border-top: 1px solid var(--line);
@@ -372,11 +379,11 @@ a:hover {
 /* ------------------------------------------------------------------ cards */
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(213, 224, 217, 0.85);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
   padding: 22px 24px;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .card:hover {
@@ -1450,6 +1457,124 @@ a:hover {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
+  }
+}
+
+/* ------------------------------------------------------ Plan A status layout */
+.status-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: var(--device-green);
+  color: #fff;
+  box-shadow: 0 16px 34px rgba(20, 91, 72, .16);
+}
+
+.status-intro .eyebrow {
+  color: #c4ddd4;
+  margin-bottom: 5px;
+}
+
+.status-intro h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -.03em;
+}
+
+.status-intro .section-meta {
+  color: #c9dfd7;
+  margin-top: 5px;
+}
+
+.status-section {
+  margin-top: 18px;
+}
+
+.status-section.card {
+  padding: 22px 24px;
+}
+
+.resource-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.resource-summary-item {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.resource-summary-item span,
+.resource-summary-item strong {
+  display: block;
+}
+
+.resource-summary-item span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.resource-summary-item strong {
+  margin-top: 6px;
+  font-size: 17px;
+}
+
+.activity-list {
+  display: grid;
+  gap: 10px;
+}
+
+.activity-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.activity-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #dcece5;
+  color: var(--device-green);
+  font-size: 12px;
+}
+
+.activity-row strong,
+.activity-row span {
+  display: block;
+}
+
+.activity-row strong {
+  font-size: 13px;
+}
+
+.activity-row div span {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .resource-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .status-intro {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 

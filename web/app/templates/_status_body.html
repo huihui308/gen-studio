@@ -5,6 +5,14 @@
 {% set mem = device.get('memory') or {'available': false, 'note': '设备数据不可用'} %}
 
 {% set kpi = payload.kpi %}
+<section class="status-intro" aria-labelledby="device-overview-title">
+  <div>
+    <p class="eyebrow">设备仪表</p>
+    <h2 id="device-overview-title">设备服务后台</h2>
+    <p class="section-meta">实时运行指标与模型服务状态 · 每 5 秒刷新</p>
+  </div>
+</section>
+
 <div class="kpi-row">
   <div class="kpi">
     <span class="kpi-label">运行中的模型</span>
@@ -31,7 +39,7 @@
     <span class="kpi-sub">{% if kpi.disk.available %}挂载点 {{ kpi.disk.mount or '—' }}{% else %}—{% endif %}</span>
   </div>
 </div>
-<section class="card" aria-labelledby="device-gauges-title">
+<section class="card status-section" aria-labelledby="device-gauges-title">
   <div class="section-head">
     <h2 class="section-title" id="device-gauges-title">设备仪表盘</h2>
     <p class="section-meta">CPU / 内存 / 显卡实时采样 · 每 5 秒刷新</p>
@@ -161,6 +169,11 @@
 </section>
 
 {% set models = payload.models %}
+<section class="status-section" aria-labelledby="core-services-title">
+  <div class="section-head">
+    <h2 class="section-title" id="core-services-title">核心服务</h2>
+    <p class="section-meta">模型服务、资源与运行日志</p>
+  </div>
 <div class="status-tabs" role="tablist" aria-label="模型运行状态">
   {% for model_id, model in models.items() %}
   <button class="status-tab" type="button" role="tab"
@@ -223,3 +236,28 @@
 </article>
 {% endfor %}
 </div>
+</section>
+
+<section class="status-section" aria-labelledby="resource-usage-title">
+  <div class="section-head">
+    <h2 class="section-title" id="resource-usage-title">资源占用</h2>
+    <p class="section-meta">CPU、内存、显卡与磁盘实时采样</p>
+  </div>
+  <div class="resource-summary">
+    <div class="resource-summary-item"><span>设备健康</span><strong>运行中</strong></div>
+    <div class="resource-summary-item"><span>模型服务</span><strong>{{ payload.models | length }}</strong></div>
+    <div class="resource-summary-item"><span>采样时间</span><strong class="mono">{{ payload.generated_at_local or payload.generated_at }}</strong></div>
+  </div>
+</section>
+
+<section class="status-section" aria-labelledby="recent-activity-title">
+  <div class="section-head">
+    <h2 class="section-title" id="recent-activity-title">最近活动</h2>
+    <p class="section-meta">当前采样周期内的服务状态与日志入口</p>
+  </div>
+  <div class="activity-list">
+    <div class="activity-row"><span class="activity-mark">●</span><div><strong>状态数据已刷新</strong><span>最近一次采样：{{ payload.generated_at_local or payload.generated_at }}</span></div></div>
+    <div class="activity-row"><span class="activity-mark">↗</span><div><strong>模型运行指标已同步</strong><span>详见上方模型服务面板</span></div></div>
+    <div class="activity-row"><span class="activity-mark">✓</span><div><strong>设备监控保持在线</strong><span>不可用指标会明确显示原因</span></div></div>
+  </div>
+</section>

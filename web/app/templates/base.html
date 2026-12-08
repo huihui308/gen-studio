@@ -10,6 +10,7 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="console-shell">
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/status" aria-label="{{ app_name }} 首页">
@@ -51,6 +52,7 @@
     <span>{{ app_name }} · {{ app_subtitle }}</span>
     <span>本机部署 · 单用户 · 默认仅本机访问，模型访问地址可在「模型控制」按模型切换</span>
   </footer>
+  </div>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -665,9 +665,12 @@ def test_business_style_assets_are_served(client):
     login(client)
     page = client.get("/control")
     assert 'href="/static/app.css"' in page.text
+    assert 'class="console-shell"' in page.text
+    assert 'aria-label="主导航"' in page.text
+    assert '<span class="brand-mark" aria-hidden="true">DC</span>' in page.text
     css = client.get("/static/app.css")
     assert css.status_code == 200
-    assert "--navy-950" in css.text
+    assert "--device-green" in css.text
     assert client.get("/static/favicon.svg").status_code == 200
 
 

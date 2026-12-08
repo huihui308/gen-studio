@@ -90,6 +90,11 @@ def test_status_page_renders_merged_dashboard(client):
     page = client.get("/status")
     assert page.status_code == 200
     assert "<h1>运行状态</h1>" in page.text
+    assert "设备服务后台" in page.text
+    assert "设备仪表" in page.text
+    assert "核心服务" in page.text
+    assert "资源占用" in page.text
+    assert "最近活动" in page.text
     assert "运行中的模型" in page.text
     assert "GPU 平均利用率" in page.text
     assert "内存使用率" in page.text

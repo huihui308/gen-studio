@@ -82,7 +82,7 @@ def test_login_with_default_credentials(client):
     assert page.status_code == 200
     assert "模型控制" in page.text
     assert "运行状态" in page.text
-    assert ">设置</a>" in page.text
+    assert "设置</span>" in page.text
     assert 'href="/mcode" class="nav-link' not in page.text
 
 
@@ -667,6 +667,7 @@ def test_business_style_assets_are_served(client):
     assert 'href="/static/app.css"' in page.text
     assert 'class="console-shell"' in page.text
     assert 'aria-label="主导航"' in page.text
+    assert 'class="console-sidebar"' in page.text
     assert '<span class="brand-mark" aria-hidden="true">DC</span>' in page.text
     css = client.get("/static/app.css")
     assert css.status_code == 200

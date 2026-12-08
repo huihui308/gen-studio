@@ -74,7 +74,7 @@ def test_page_renders_title_base_urls_nav_and_csp_safety(client, monkeypatch):
     assert "<h1>API Keys</h1>" in page.text
     assert "集中管理生图服务的访问凭证，用于模型调用身份鉴权" in page.text
     # Nav entry sits after 图像生成 and is marked active.
-    assert '<a href="/apikeys" class="nav-link is-active">API Keys</a>' in page.text
+    assert '<a href="/apikeys" class="nav-link is-active">' in page.text
     # Render one row so the row-level controls are on the page.
     token = csrf_token(client, "/apikeys")
     post(client, "/apikeys", token, description="首个密钥")

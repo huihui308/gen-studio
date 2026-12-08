@@ -64,12 +64,32 @@ body {
 
 .console-shell {
   display: flex;
-  flex-direction: column;
   min-height: 100vh;
   overflow: hidden;
   background: var(--bg);
   border-radius: 24px;
   box-shadow: 0 24px 70px rgba(20, 55, 43, .16);
+}
+
+.console-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 224px;
+  min-width: 224px;
+  height: 100vh;
+  padding: 24px 18px 18px;
+  background: var(--device-green);
+  color: #fff;
+}
+
+.console-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
 }
 
 h1, h2, h3, p, dl, dd, ul, ol, figure {
@@ -120,6 +140,7 @@ a:hover {
 .topbar {
   background: var(--device-green);
   color: #fff;
+  display: none;
 }
 
 .topbar-inner {
@@ -188,19 +209,32 @@ a:hover {
 
 .nav {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 34px;
 }
 
 .nav-link {
-  display: inline-block;
-  padding: 8px 12px;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 12px;
   color: #d5e8e1;
   font-size: 13px;
   letter-spacing: 0.02em;
   text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 15px;
 }
 
 .nav-link:hover {
@@ -225,17 +259,18 @@ a:hover {
 
 .userbox {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-left: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, .16);
 }
 
 .user-name {
   font-size: 12.5px;
   letter-spacing: 0.06em;
   color: #e4f1ec;
-  padding-right: 14px;
-  border-right: 1px solid rgba(255, 255, 255, 0.24);
 }
 
 .logout-form {

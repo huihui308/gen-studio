@@ -11,8 +11,7 @@
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">跳到主要内容</a>
   <div class="console-shell">
-  <header class="topbar">
-    <div class="topbar-inner">
+    <aside class="console-sidebar">
       <a class="brand" href="/status" aria-label="{{ app_name }} 首页">
         <span class="brand-mark" aria-hidden="true">DC</span>
         <span class="brand-text">
@@ -21,16 +20,16 @@
         </span>
       </a>
       <nav class="nav" aria-label="主导航">
-        <a href="/status" class="nav-link{% if active == 'status' %} is-active{% endif %}">运行状态</a>
-        <a href="/control" class="nav-link{% if active == 'control' %} is-active{% endif %}">模型控制</a>
+        <a href="/status" class="nav-link{% if active == 'status' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">⌂</span><span>运行状态</span></a>
+        <a href="/control" class="nav-link{% if active == 'control' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">▦</span><span>模型控制</span></a>
         <span class="nav-sep" aria-hidden="true"></span>
-        <a href="/generate" class="nav-link{% if active == 'generate' %} is-active{% endif %}">视频生成</a>
-        <a href="/image" class="nav-link{% if active == 'image' %} is-active{% endif %}">图像生成</a>
+        <a href="/generate" class="nav-link{% if active == 'generate' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">✦</span><span>视频生成</span></a>
+        <a href="/image" class="nav-link{% if active == 'image' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">◫</span><span>图像生成</span></a>
         <span class="nav-sep" aria-hidden="true"></span>
-        <a href="/apikeys" class="nav-link{% if active == 'apikeys' %} is-active{% endif %}">API Keys</a>
-        <a href="/dsh" class="nav-link{% if active == 'dsh' %} is-active{% endif %}">DSH Web</a>
-        <a href="/opencode" class="nav-link{% if active == 'opencode' %} is-active{% endif %}">OpenCode</a>
-        <a href="/password" class="nav-link{% if active == 'password' %} is-active{% endif %}">设置</a>
+        <a href="/apikeys" class="nav-link{% if active == 'apikeys' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">⌘</span><span>API Keys</span></a>
+        <a href="/dsh" class="nav-link{% if active == 'dsh' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">▤</span><span>DSH Web</span></a>
+        <a href="/opencode" class="nav-link{% if active == 'opencode' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">&lt;/&gt;</span><span>OpenCode</span></a>
+        <a href="/password" class="nav-link{% if active == 'password' %} is-active{% endif %}"><span class="nav-icon" aria-hidden="true">⚙</span><span>设置</span></a>
       </nav>
       <div class="userbox">
         <span class="user-name" title="当前登录用户">{{ username }}</span>
@@ -39,19 +38,19 @@
           <button class="btn btn-ghost btn-sm" type="submit">退出登录</button>
         </form>
       </div>
+    </aside>
+
+    <div class="console-content">
+      <main class="page" id="main">
+        {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
+        {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="footer">
+        <span>{{ app_name }} · {{ app_subtitle }}</span>
+        <span>本机部署 · 单用户 · 默认仅本机访问，模型访问地址可在「模型控制」按模型切换</span>
+      </footer>
     </div>
-  </header>
-
-  <main class="page" id="main">
-    {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
-    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
-    {% block content %}{% endblock %}
-  </main>
-
-  <footer class="footer">
-    <span>{{ app_name }} · {{ app_subtitle }}</span>
-    <span>本机部署 · 单用户 · 默认仅本机访问，模型访问地址可在「模型控制」按模型切换</span>
-  </footer>
   </div>
   {% block scripts %}{% endblock %}
 </body>

@@ -76,10 +76,12 @@ body {
   top: 0;
   display: flex;
   flex-direction: column;
-  width: 224px;
-  min-width: 224px;
+  align-items: center;
+  width: 74px;
+  min-width: 74px;
   height: 100vh;
-  padding: 24px 18px 18px;
+  padding: 20px 0 18px;
+  overflow-y: auto;
   background: var(--device-green);
   color: #fff;
 }
@@ -154,12 +156,15 @@ a:hover {
 }
 
 .brand {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  margin-bottom: 30px;
   color: #fff;
   text-decoration: none;
   flex-shrink: 0;
+  text-align: center;
 }
 
 .brand:hover {
@@ -191,36 +196,38 @@ a:hover {
 .brand-text {
   display: flex;
   flex-direction: column;
+  align-items: center;
   line-height: 1.2;
 }
 
 .brand-name {
-  font-size: 14px;
+  font-size: 10px;
   font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-transform: none;
 }
 
 .brand-sub {
-  font-size: 10.5px;
-  color: #c4ddd4;
-  letter-spacing: 0.16em;
+  display: none;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  margin-top: 34px;
+  align-items: center;
+  gap: 14px;
+  margin-top: 0;
 }
 
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 11px 12px;
-  border-radius: 12px;
+  justify-content: center;
+  gap: 0;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 14px;
   color: #d5e8e1;
   font-size: 13px;
   letter-spacing: 0.02em;
@@ -231,10 +238,17 @@ a:hover {
 .nav-icon {
   display: inline-grid;
   place-items: center;
-  width: 22px;
   color: inherit;
-  font-family: var(--font-mono);
-  font-size: 15px;
+}
+
+.nav-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .nav-link:hover {
@@ -249,32 +263,57 @@ a:hover {
   box-shadow: none;
 }
 
-.nav-sep {
+.nav-label {
+  position: absolute;
   width: 1px;
-  height: 18px;
-  margin: 0 6px;
-  background: rgba(255, 255, 255, 0.16);
-  flex: none;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .userbox {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
+  align-items: center;
   margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, .16);
-}
-
-.user-name {
-  font-size: 12.5px;
-  letter-spacing: 0.06em;
-  color: #e4f1ec;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .logout-form {
   margin: 0;
+}
+
+.rail-logout {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #d5e8e1;
+  cursor: pointer;
+}
+
+.rail-logout:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.rail-logout svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ------------------------------------------------------------------- shell */

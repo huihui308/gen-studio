@@ -898,3 +898,28 @@ def test_device_console_branding(client):
     assert "本机 AI 模型运行平台" in page.text
     assert "Gen Studio" not in page.text
     assert '<span class="brand-mark" aria-hidden="true">DC</span>' in page.text
+
+
+def test_sidebar_is_icon_rail_with_hidden_labels(client):
+    login(client)
+    page = client.get("/control")
+    assert 'class="console-sidebar"' in page.text
+    for label in (
+        "运行状态",
+        "模型控制",
+        "视频生成",
+        "图像生成",
+        "API Keys",
+        "DSH Web",
+        "OpenCode",
+        "设置",
+    ):
+        assert f'<span class="nav-label">{label}</span>' in page.text
+    assert 'class="nav-sep"' not in page.text
+    assert 'action="/logout"' in page.text
+
+    css = client.get("/static/app.css").text
+    assert "clip-path: inset(50%)" in css
+    assert ".console-sidebar" in css
+    assert ".console-sidebar { display: none; }" not in css
+    assert ".console-sidebar{display:none}" not in css.replace(" ", "")

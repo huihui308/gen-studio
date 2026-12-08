@@ -219,3 +219,35 @@ def test_status_header_renders_greeting_and_health(client):
     assert any(greeting in page.text for greeting in ("早上好", "下午好", "晚上好"))
     assert "全部服务正常" in page.text
     assert "个服务需要关注" not in page.text
+
+
+def test_status_page_uses_two_column_layout_with_single_column_left(client):
+    login(client)
+    text = client.get("/status").text
+
+    order = [
+        text.index(marker)
+        for marker in (
+            'class="kpi-row"',
+            "磁盘空间",
+            "设备仪表盘",
+            "核心服务",
+            "显卡概览",
+        )
+    ]
+    assert order == sorted(order)
+
+    side_at = text.index('class="status-side"')
+    assert text.index("资源占用") > side_at
+    assert text.index("最近活动") > side_at
+    assert 'class="status-main"' in text
+
+    css = client.get("/static/app.css").text
+    assert ".left-stack" not in css
+    assert ".bottom-grid" not in css
+    assert "minmax(0,1fr)310px" in css.replace(" ", "")
+
+    partial = client.get("/status/partial")
+    assert "<html" not in partial.text
+    assert 'id="status-root"' not in partial.text
+    assert "资源占用" in partial.text and "磁盘空间" in partial.text

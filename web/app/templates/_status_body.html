@@ -14,18 +14,23 @@
   </div>
 </section>
 
+<div class="status-grid">
+  <div class="status-main">
 <div class="kpi-row">
   <div class="kpi">
+    <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 5 4-5 4z"/></svg></span>
     <span class="kpi-label">运行中的模型</span>
     <span class="kpi-value">{{ kpi.running.count }}<span class="kpi-unit"> / {{ kpi.running.total }}</span></span>
     <span class="kpi-sub">{{ kpi.running.current or '空闲' }}</span>
   </div>
   <div class="kpi">
+    <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg></span>
     <span class="kpi-label">GPU 平均利用率</span>
     <span class="kpi-value">{% if kpi.gpu_util.available %}{{ kpi.gpu_util.percent }}%{% else %}不可用{% endif %}</span>
     <span class="kpi-sub">{{ '全部显卡的平均值' if kpi.gpu_util.available else '显卡数据不可用' }}</span>
   </div>
   <div class="kpi">
+    <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
     <span class="kpi-label">内存使用率</span>
     <span class="kpi-value">{% if kpi.memory.available %}{{ kpi.memory.percent }}%{% else %}不可用{% endif %}</span>
     <span class="kpi-sub">
@@ -35,91 +40,12 @@
     </span>
   </div>
   <div class="kpi">
+    <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v5H5zM5 14h14v5H5z"/><path d="M8 7.5h.01M8 16.5h.01"/></svg></span>
     <span class="kpi-label">磁盘最高占用</span>
     <span class="kpi-value">{% if kpi.disk.available %}{{ kpi.disk.percent }}%{% else %}不可用{% endif %}</span>
     <span class="kpi-sub">{% if kpi.disk.available %}挂载点 {{ kpi.disk.mount or '—' }}{% else %}—{% endif %}</span>
   </div>
 </div>
-<section class="card status-section" aria-labelledby="device-gauges-title">
-  <div class="section-head">
-    <h2 class="section-title" id="device-gauges-title">设备仪表盘</h2>
-    <p class="section-meta">CPU / 内存 / 显卡实时采样 · 每 5 秒刷新</p>
-  </div>
-  <div class="gauge-grid">
-    {{ gauge(
-        'CPU',
-        cpu.percent if cpu.available else none,
-        cpu.level or 'ok',
-        (cpu.percent | string ~ '%') if cpu.available else '—',
-        ((cpu.cores | string ~ ' 线程 · 负载 ' ~ (cpu.load | join(' / ')))
-          if cpu.available and cpu.cores and cpu.load[0] is not none
-          else ((cpu.cores | string ~ ' 线程') if cpu.cores else '—')),
-        warn=none if cpu.available else cpu.note
-    ) }}
-    {{ gauge(
-        '内存',
-        mem.percent if mem.available else none,
-        mem.level or 'ok',
-        (mem.percent | string ~ '%') if mem.available else '—',
-        ('已用 ' ~ (mem.used_mb / 1024) | round(1) ~ ' / ' ~ (mem.total_mb / 1024) | round(1)
-         ~ ' GiB · 可用 ' ~ (mem.available_mb / 1024) | round(1) ~ ' GiB') if mem.available else '—',
-        warn=('Swap ' ~ (mem.swap_used_mb / 1024) | round(1) ~ ' / ' ~ (mem.swap_total_mb / 1024) | round(1)
-              ~ ' GiB 已用尽') if mem.available and mem.swap_level == 'danger' else none
-    ) }}
-    {% if payload.gpus.available %}
-    {% for gpu in payload.gpus['items'] %}
-    {{ gauge(
-        'GPU ' ~ gpu.index,
-        gpu.utilization_pct if gpu.utilization_pct is not none else none,
-        gpu.util_tone or 'ok',
-        (gpu.utilization_pct | string ~ '%') if gpu.utilization_pct is not none else '—',
-        (gpu.name ~ ' · 显存 ' ~ gpu.memory_used_mb ~ ' / ' ~ gpu.memory_total_mb ~ ' MiB · '
-         ~ gpu.temperature_c ~ '°C') if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none and gpu.temperature_c is not none
-          else (gpu.name or 'GPU ' ~ gpu.index),
-        bar_pct=gpu.vram_percent, bar_tone=gpu.vram_tone or 'ok'
-    ) }}
-    {% endfor %}
-    {% endif %}
-  </div>
-  {% if not payload.gpus.available %}
-  <p class="hint hint-warn">显卡仪表不可用：{{ payload.gpus.error }}。CPU 与内存仪表不受影响。</p>
-  {% endif %}
-</section>
-
-<section class="card status-overview" aria-labelledby="gpu-overview-title">
-  <div class="section-head">
-    <h2 class="section-title" id="gpu-overview-title">显卡概览</h2>
-    <p class="section-meta">
-      采样时间 <time class="mono" datetime="{{ payload.generated_at }}">{{ payload.generated_at_local or payload.generated_at }}</time>
-    </p>
-  </div>
-  {% if payload.gpus.available %}
-  <table class="field-table gpu-table">
-    <thead>
-      <tr>
-        <th scope="col">索引</th><th scope="col">型号</th><th scope="col">显存（已用 / 总量）</th>
-        <th scope="col">剩余</th><th scope="col">利用率</th><th scope="col">温度</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for gpu in payload.gpus["items"] %}
-      <tr>
-        <td class="mono">GPU {{ gpu.index }}</td>
-        <td>{{ gpu.name }}</td>
-        <td class="mono">{% if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none %}{{ gpu.memory_used_mb }} / {{ gpu.memory_total_mb }} MiB{% else %}—{% endif %}</td>
-        <td class="mono">{% if gpu.memory_free_mb is not none %}{{ gpu.memory_free_mb }} MiB{% else %}—{% endif %}</td>
-        <td class="mono">{% if gpu.utilization_pct is not none %}{{ gpu.utilization_pct }} %{% else %}—{% endif %}</td>
-        <td class="mono">{% if gpu.temperature_c is not none %}{{ gpu.temperature_c }} °C{% else %}—{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <div class="alert alert-warn" role="alert">
-    <strong>显卡信息不可用：</strong>{{ payload.gpus.error }}。因此显卡相关指标无法展示。
-  </div>
-  {% endif %}
-</section>
 
 {% set disk = device.get('disk') or {'available': false, 'note': '设备数据不可用', 'items': []} %}
 <section class="card status-overview" aria-labelledby="disk-overview-title">
@@ -166,6 +92,52 @@
   <div class="alert alert-warn" role="alert">
     <strong>磁盘信息不可用：</strong>{{ disk.note }}
   </div>
+  {% endif %}
+</section>
+
+<section class="card status-section" aria-labelledby="device-gauges-title">
+  <div class="section-head">
+    <h2 class="section-title" id="device-gauges-title">设备仪表盘</h2>
+    <p class="section-meta">CPU / 内存 / 显卡实时采样 · 每 5 秒刷新</p>
+  </div>
+  <div class="gauge-grid">
+    {{ gauge(
+        'CPU',
+        cpu.percent if cpu.available else none,
+        cpu.level or 'ok',
+        (cpu.percent | string ~ '%') if cpu.available else '—',
+        ((cpu.cores | string ~ ' 线程 · 负载 ' ~ (cpu.load | join(' / ')))
+          if cpu.available and cpu.cores and cpu.load[0] is not none
+          else ((cpu.cores | string ~ ' 线程') if cpu.cores else '—')),
+        warn=none if cpu.available else cpu.note
+    ) }}
+    {{ gauge(
+        '内存',
+        mem.percent if mem.available else none,
+        mem.level or 'ok',
+        (mem.percent | string ~ '%') if mem.available else '—',
+        ('已用 ' ~ (mem.used_mb / 1024) | round(1) ~ ' / ' ~ (mem.total_mb / 1024) | round(1)
+         ~ ' GiB · 可用 ' ~ (mem.available_mb / 1024) | round(1) ~ ' GiB') if mem.available else '—',
+        warn=('Swap ' ~ (mem.swap_used_mb / 1024) | round(1) ~ ' / ' ~ (mem.swap_total_mb / 1024) | round(1)
+              ~ ' GiB 已用尽') if mem.available and mem.swap_level == 'danger' else none
+    ) }}
+    {% if payload.gpus.available %}
+    {% for gpu in payload.gpus['items'] %}
+    {{ gauge(
+        'GPU ' ~ gpu.index,
+        gpu.utilization_pct if gpu.utilization_pct is not none else none,
+        gpu.util_tone or 'ok',
+        (gpu.utilization_pct | string ~ '%') if gpu.utilization_pct is not none else '—',
+        (gpu.name ~ ' · 显存 ' ~ gpu.memory_used_mb ~ ' / ' ~ gpu.memory_total_mb ~ ' MiB · '
+         ~ gpu.temperature_c ~ '°C') if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none and gpu.temperature_c is not none
+          else (gpu.name or 'GPU ' ~ gpu.index),
+        bar_pct=gpu.vram_percent, bar_tone=gpu.vram_tone or 'ok'
+    ) }}
+    {% endfor %}
+    {% endif %}
+  </div>
+  {% if not payload.gpus.available %}
+  <p class="hint hint-warn">显卡仪表不可用：{{ payload.gpus.error }}。CPU 与内存仪表不受影响。</p>
   {% endif %}
 </section>
 
@@ -239,6 +211,42 @@
 </div>
 </section>
 
+<section class="card status-overview" aria-labelledby="gpu-overview-title">
+  <div class="section-head">
+    <h2 class="section-title" id="gpu-overview-title">显卡概览</h2>
+    <p class="section-meta">
+      采样时间 <time class="mono" datetime="{{ payload.generated_at }}">{{ payload.generated_at_local or payload.generated_at }}</time>
+    </p>
+  </div>
+  {% if payload.gpus.available %}
+  <table class="field-table gpu-table">
+    <thead>
+      <tr>
+        <th scope="col">索引</th><th scope="col">型号</th><th scope="col">显存（已用 / 总量）</th>
+        <th scope="col">剩余</th><th scope="col">利用率</th><th scope="col">温度</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for gpu in payload.gpus["items"] %}
+      <tr>
+        <td class="mono">GPU {{ gpu.index }}</td>
+        <td>{{ gpu.name }}</td>
+        <td class="mono">{% if gpu.memory_used_mb is not none and gpu.memory_total_mb is not none %}{{ gpu.memory_used_mb }} / {{ gpu.memory_total_mb }} MiB{% else %}—{% endif %}</td>
+        <td class="mono">{% if gpu.memory_free_mb is not none %}{{ gpu.memory_free_mb }} MiB{% else %}—{% endif %}</td>
+        <td class="mono">{% if gpu.utilization_pct is not none %}{{ gpu.utilization_pct }} %{% else %}—{% endif %}</td>
+        <td class="mono">{% if gpu.temperature_c is not none %}{{ gpu.temperature_c }} °C{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="alert alert-warn" role="alert">
+    <strong>显卡信息不可用：</strong>{{ payload.gpus.error }}。因此显卡相关指标无法展示。
+  </div>
+  {% endif %}
+</section>
+  </div>
+  <aside class="status-side">
 <section class="status-section" aria-labelledby="resource-usage-title">
   <div class="section-head">
     <h2 class="section-title" id="resource-usage-title">资源占用</h2>
@@ -251,7 +259,7 @@
   </div>
 </section>
 
-<section class="status-section" aria-labelledby="recent-activity-title">
+<section class="card status-section" aria-labelledby="recent-activity-title">
   <div class="section-head">
     <h2 class="section-title" id="recent-activity-title">最近活动</h2>
     <p class="section-meta">当前采样周期内的服务状态与日志入口</p>
@@ -262,3 +270,5 @@
     <div class="activity-row"><span class="activity-mark">✓</span><div><strong>设备监控保持在线</strong><span>不可用指标会明确显示原因</span></div></div>
   </div>
 </section>
+  </aside>
+</div>

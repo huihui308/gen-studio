@@ -1672,6 +1672,141 @@ a:hover {
   padding: 22px 24px;
 }
 
+.status-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 18px;
+  align-items: start;
+}
+
+.status-main,
+.status-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.status-main > .status-section,
+.status-main > .status-overview,
+.status-side > .status-section {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.status-grid .kpi-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 0;
+}
+
+.status-grid .kpi {
+  position: relative;
+  min-height: 154px;
+  padding: 22px 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.kpi-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.status-grid .kpi:nth-child(1) .kpi-icon,
+.status-grid .kpi:nth-child(4) .kpi-icon {
+  background: var(--device-green);
+  color: #fff;
+}
+
+.kpi-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.status-grid .kpi-label {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+
+.status-grid .kpi-value {
+  margin-top: 5px;
+  font-family: var(--font-sans);
+  font-size: 30px;
+  font-weight: 550;
+  letter-spacing: -0.035em;
+}
+
+.status-grid .kpi-sub {
+  min-height: 2.9em;
+}
+
+.hero-card {
+  padding: 24px;
+  border: 0;
+  border-radius: 20px;
+  background:
+    radial-gradient(220px 140px at 100% 0%, rgba(255, 255, 255, 0.12), transparent 70%),
+    var(--device-green);
+  color: #fff;
+  box-shadow: 0 18px 38px rgba(20, 91, 72, 0.2);
+}
+
+.hero-card .section-title {
+  color: #fff;
+}
+
+.hero-card .section-meta,
+.hero-card .resource-summary-item span {
+  color: #c4ddd4;
+}
+
+.hero-card .resource-summary {
+  grid-template-columns: 1fr;
+}
+
+.hero-card .resource-summary-item {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hero-card .resource-summary-item strong {
+  color: #fff;
+}
+
+.status-side > .status-section.card {
+  padding: 22px;
+}
+
+@media (max-width: 1050px) {
+  .status-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .status-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .status-grid .kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .resource-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

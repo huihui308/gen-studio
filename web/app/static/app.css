@@ -42,6 +42,39 @@
     "Liberation Mono", monospace;
 }
 
+html[data-theme="dark"] {
+  --navy-950: #07352b;
+  --navy-900: #0a4033;
+  --navy-800: #0f4b3c;
+  --navy-700: #1b5b49;
+  --ink: #edf5f1;
+  --ink-2: #bed0c8;
+  --muted: #91a69d;
+  --muted-2: #71857c;
+  --line: #29433a;
+  --line-strong: #39584c;
+  --bg: #0d1713;
+  --surface: #14231e;
+  --surface-2: #1a2c26;
+  --accent: #7abca4;
+  --accent-strong: #a0d3be;
+  --device-green: #0b493b;
+  --gold: #d2a55d;
+  --gold-deep: #c99a51;
+  --success: #63c4a0;
+  --success-bg: #15392e;
+  --success-line: #2a5f4d;
+  --warning: #e1b666;
+  --warning-bg: #3b2d18;
+  --warning-line: #69512b;
+  --danger: #ef8e8e;
+  --danger-bg: #3b2022;
+  --danger-line: #6c3438;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+}
+
 *,
 *::before,
 *::after {
@@ -61,6 +94,10 @@ body {
   font-size: 13.5px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+html[data-theme="dark"] body {
+  background: #07100d;
 }
 
 .console-shell {
@@ -388,6 +425,26 @@ a:hover {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.theme-icon-sun {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-icon-sun {
+  display: grid;
+}
+
+html[data-theme="dark"] .icon-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .console-shell {
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
 }
 
 .eyebrow {
@@ -1687,6 +1744,11 @@ a:hover {
   min-width: 0;
 }
 
+.status-body .page-head h1 {
+  font-size: 32px;
+  letter-spacing: -0.04em;
+}
+
 .status-main > .status-section,
 .status-main > .status-overview,
 .status-side > .status-section {
@@ -1804,6 +1866,41 @@ a:hover {
 
   .status-grid .kpi-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .console-sidebar {
+    width: 60px;
+    min-width: 60px;
+    padding-top: 16px;
+  }
+
+  .console-sidebar .brand-name {
+    display: none;
+  }
+
+  .console-sidebar .nav {
+    order: 0;
+    width: auto;
+    gap: 10px;
+    overflow: visible;
+  }
+
+  .status-grid .kpi-row {
+    grid-template-columns: 1fr;
+  }
+
+  .status-grid .kpi {
+    min-height: 0;
+  }
+
+  .status-side {
+    display: flex;
+  }
+
+  .status-body .page-head h1 {
+    font-size: 28px;
   }
 }
 

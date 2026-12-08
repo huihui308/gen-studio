@@ -936,3 +936,13 @@ def test_page_carries_global_action_cluster(client):
     css = client.get("/static/app.css").text
     assert "--actions-w: 300px" in css
     assert "max-width: 1150px" in css
+
+
+def test_shell_carries_theme_toggle_and_loader(client):
+    login(client)
+    page = client.get("/control")
+    assert 'id="theme-toggle"' in page.text
+    assert 'aria-pressed="false"' in page.text
+    assert 'aria-label="切换至深色主题"' in page.text
+    assert '<script src="/static/theme.js"></script>' in page.text
+    assert client.get("/static/theme.js").status_code == 200

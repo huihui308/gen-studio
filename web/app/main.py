@@ -12,7 +12,7 @@ from __future__ import annotations
 import hmac
 import os
 import socket
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -153,6 +153,46 @@ def _api_mode_label(mode: str, enabled_count: int) -> str:
     if mode == MODE_KEY:
         return f"需 Key（{enabled_count} 个可用）"
     return "已锁定（无可用 Key，仅本机回环可调用）"
+
+
+def _header_fields(payload: dict) -> dict:
+    hour = datetime.now().astimezone().hour
+    if 5 <= hour < 12:
+        greeting = "早上好，设备管理员"
+    elif 12 <= hour < 18:
+        greeting = "下午好，设备管理员"
+    else:
+        greeting = "晚上好，设备管理员"
+
+    attention = sum(
+        1
+        for model in payload.get("models", {}).values()
+        if (model.get("state") or {}).get("tone") == "danger"
+    )
+    try:
+        generated_at = datetime.fromisoformat(
+            str(payload.get("generated_at", "")).replace("Z", "+00:00")
+        )
+        if generated_at.tzinfo is None:
+            generated_at = generated_at.replace(tzinfo=timezone.utc)
+        seconds = max(0, int((datetime.now(timezone.utc) - generated_at).total_seconds()))
+        if seconds < 60:
+            sync_ago = "刚刚"
+        elif seconds < 3600:
+            sync_ago = f"{seconds // 60} 分钟前"
+        elif seconds < 86400:
+            sync_ago = f"{seconds // 3600} 小时前"
+        else:
+            sync_ago = f"{seconds // 86400} 天前"
+    except (TypeError, ValueError):
+        sync_ago = "刚刚"
+        attention = 0
+
+    return {
+        "greeting": greeting,
+        "attention": attention,
+        "sync_ago": sync_ago,
+    }
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -380,6 +420,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         store = request.app.state.model_access_store
         for model_id, model in payload["models"].items():
             model["access_host"] = store.get(model_id)
+        payload.update(_header_fields(payload))
         return payload
 
     # ----------------------------------------------------------------- pages

@@ -1,6 +1,7 @@
 """The merged status page: device KPIs, gauges and model details in one view."""
 
 import time
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -157,3 +158,38 @@ def test_nav_has_no_separate_overview_entry(client):
     page = client.get("/status")
     assert '<a class="brand" href="/status"' in page.text
     assert "设备总览" not in page.text
+
+
+def test_header_fields_counts_only_danger_models():
+    from app.main import _header_fields
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    assert _header_fields({"generated_at": now, "models": {}})["attention"] == 0
+    payload = {
+        "generated_at": now,
+        "models": {
+            "a": {"state": {"tone": "neutral"}},
+            "b": {"state": {"tone": "warning"}},
+            "c": {"state": {"tone": "success"}},
+            "d": {"state": {"tone": "danger"}},
+        },
+    }
+    assert _header_fields(payload)["attention"] == 1
+
+
+def test_header_fields_greeting_and_sync_ago():
+    from app.main import _header_fields
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    fields = _header_fields({"generated_at": now, "models": {}})
+    assert fields["greeting"] in {
+        "早上好，设备管理员",
+        "下午好，设备管理员",
+        "晚上好，设备管理员",
+    }
+    assert fields["sync_ago"] == "刚刚"
+
+    stale = (datetime.now(timezone.utc) - timedelta(minutes=6, seconds=30)).isoformat(
+        timespec="seconds"
+    )
+    assert _header_fields({"generated_at": stale, "models": {}})["sync_ago"] == "6 分钟前"

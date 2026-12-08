@@ -1711,35 +1711,6 @@ html[data-theme="dark"] .console-shell {
 }
 
 /* ------------------------------------------------------ Plan A status layout */
-.status-intro {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 18px;
-  padding: 20px 22px;
-  border-radius: 20px;
-  background: var(--device-green);
-  color: #fff;
-  box-shadow: 0 16px 34px rgba(20, 91, 72, .16);
-}
-
-.status-intro .eyebrow {
-  color: #c4ddd4;
-  margin-bottom: 5px;
-}
-
-.status-intro h2 {
-  margin: 0;
-  font-size: 24px;
-  letter-spacing: -.03em;
-}
-
-.status-intro .section-meta {
-  color: #c9dfd7;
-  margin-top: 5px;
-}
-
 .status-section {
   margin-top: 18px;
 }
@@ -1995,11 +1966,6 @@ html[data-theme="dark"] .console-shell {
 @media (max-width: 760px) {
   .resource-summary {
     grid-template-columns: 1fr;
-  }
-
-  .status-intro {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 

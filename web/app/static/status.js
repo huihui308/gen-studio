@@ -176,6 +176,14 @@
       });
   }
 
+  var refreshNow = document.getElementById("refresh-now");
+  if (refreshNow) {
+    refreshNow.addEventListener("click", function () {
+      refresh();
+      schedule();
+    });
+  }
+
   function schedule() {
     if (timer) {
       window.clearTimeout(timer);

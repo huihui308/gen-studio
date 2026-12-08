@@ -193,3 +193,29 @@ def test_header_fields_greeting_and_sync_ago():
         timespec="seconds"
     )
     assert _header_fields({"generated_at": stale, "models": {}})["sync_ago"] == "6 分钟前"
+
+
+def test_status_header_lives_inside_status_root_but_actions_do_not(client):
+    login(client)
+    text = client.get("/status").text
+    assert 'id="poll-state"' in text
+    assert 'id="refresh-now"' in text
+    root_at = text.index('id="status-root"')
+    assert text.index('id="poll-state"') < root_at
+    assert text.index('id="refresh-now"') < root_at
+    assert text.index("<h1>运行状态</h1>") > root_at
+    assert "每 5 秒自动刷新" not in text
+
+    partial = client.get("/status/partial").text
+    assert 'id="poll-state"' not in partial
+    assert 'id="refresh-now"' not in partial
+    assert "<html" not in partial
+
+
+def test_status_header_renders_greeting_and_health(client):
+    login(client)
+    page = client.get("/status")
+    assert page.status_code == 200
+    assert any(greeting in page.text for greeting in ("早上好", "下午好", "晚上好"))
+    assert "全部服务正常" in page.text
+    assert "个服务需要关注" not in page.text

@@ -406,6 +406,27 @@ a:hover {
   line-height: 1.2;
 }
 
+.greeting {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sub {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sub b {
+  color: var(--danger);
+}
+
+.sub b.is-ok {
+  color: var(--success);
+}
+
 .lede {
   margin-top: 8px;
   max-width: 780px;

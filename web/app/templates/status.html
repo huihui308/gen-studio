@@ -1,19 +1,11 @@
 {% extends "base.html" %}
 {% block title %}运行状态{% endblock %}
+{% block head_actions %}
+<button class="icon-btn" id="refresh-now" type="button" aria-label="立即刷新"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button>
+<span class="live-dot" aria-hidden="true"></span>
+<span class="poll-state" id="poll-state" data-state="idle">等待刷新</span>
+{% endblock %}
 {% block content %}
-<section class="page-head">
-  <div>
-    <p class="eyebrow">设备服务后台 · 本机部署</p>
-    <h1>运行状态</h1>
-    <p class="lede">设备仪表与 AI 服务的统一状态页：模型运行情况、显卡与存储占用、服务后端与最近日志，一页掌握。数据来自进程表、系统采样与模型服务自身的 HTTP 接口；无法获取的指标会明确标注为「不可用」并说明原因，本页不填充推测值。</p>
-  </div>
-  <div class="head-meta">
-    <span class="live-dot" aria-hidden="true"></span>
-    <span>每 5 秒自动刷新</span>
-    <span class="poll-state" id="poll-state" data-state="idle">等待刷新</span>
-  </div>
-</section>
-
 <div id="status-root">
   {% include "_status_body.html" %}
 </div>

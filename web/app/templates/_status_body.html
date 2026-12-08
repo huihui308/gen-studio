@@ -5,11 +5,12 @@
 {% set mem = device.get('memory') or {'available': false, 'note': '设备数据不可用'} %}
 
 {% set kpi = payload.kpi %}
-<section class="status-intro" aria-labelledby="device-overview-title">
+<section class="page-head">
   <div>
-    <p class="eyebrow">设备仪表</p>
-    <h2 id="device-overview-title">设备服务后台</h2>
-    <p class="section-meta">实时运行指标与模型服务状态 · 每 5 秒刷新</p>
+    <p class="eyebrow">设备服务后台 · 本机部署</p>
+    <p class="greeting">{{ payload.greeting }}</p>
+    <h1>运行状态</h1>
+    <p class="sub">{% if payload.attention %}<b>{{ payload.attention }} 个服务</b>需要关注{% else %}<b class="is-ok">全部服务正常</b>{% endif %} · 最近同步于 {{ payload.sync_ago }}</p>
   </div>
 </section>
 

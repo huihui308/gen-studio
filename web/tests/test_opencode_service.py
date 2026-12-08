@@ -33,6 +33,13 @@ def test_ensure_config_creates_fixed_0600_password(tmp_path):
     assert env_file.stat().st_mode & 0o777 == 0o600
 
 
+def test_config_path_honours_environment_override(tmp_path, monkeypatch):
+    override = tmp_path / "custom/opencode.env"
+    monkeypatch.setenv("GEN_STUDIO_OPENCODE_ENV_FILE", str(override))
+
+    assert opencode_service.config_path(tmp_path / "default") == override
+
+
 def test_read_config_accepts_server_password_alias_and_ignores_junk(tmp_path):
     env_file = tmp_path / "opencode.env"
     env_file.write_text(

@@ -462,6 +462,7 @@ web/
 | `GEN_STUDIO_H3_BASE_URL` | `http://127.0.0.1:30010` | 视频生成页调用的 H3 API 地址；H3 按模型配置监听 `0.0.0.0` 时仍可用回环访问 |
 | `GEN_STUDIO_IMAGE_API_BASE` | `http://127.0.0.1:30021` | 图像生成页经控制台代理调用的 Qwen-Image 生图服务地址 |
 | `GEN_STUDIO_OPENCODE_BIN` | 未设置 | 强制指定 OpenCode 可执行文件；不设时动态发现 |
+| `GEN_STUDIO_OPENCODE_ENV_FILE` | `web/data/opencode.env` | OpenCode 密码与监听地址文件路径覆盖 |
 | `GEN_STUDIO_OPENCODE_HOST` | `100.87.176.67` | 专用 OpenCode 服务监听地址 |
 | `GEN_STUDIO_OPENCODE_PORT` | `4096` | 专用 OpenCode 服务端口 |
 | `GEN_STUDIO_OPENCODE_UNIT_DIR` | `~/.config/systemd/user` | systemd unit 输出目录覆盖（测试用） |

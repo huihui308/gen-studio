@@ -971,7 +971,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/opencode", response_class=HTMLResponse)
     async def opencode_page(request: Request):
         session = require_user(request)
-        env_file = request.app.state.settings.data_dir / "opencode.env"
+        env_file = opencode_service.config_path(request.app.state.settings.data_dir)
         try:
             payload = await run_in_threadpool(opencode_service.collect, env_file)
         except (opencode_service.OpencodeConfigError, RuntimeError) as exc:
@@ -1023,7 +1023,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/opencode/state")
     async def api_opencode_state(request: Request):
         require_user(request)
-        env_file = request.app.state.settings.data_dir / "opencode.env"
+        env_file = opencode_service.config_path(request.app.state.settings.data_dir)
         try:
             payload = await run_in_threadpool(opencode_service.collect, env_file)
         except (opencode_service.OpencodeConfigError, RuntimeError) as exc:
@@ -1033,7 +1033,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/opencode/version")
     async def api_opencode_version(request: Request):
         require_user(request)
-        env_file = request.app.state.settings.data_dir / "opencode.env"
+        env_file = opencode_service.config_path(request.app.state.settings.data_dir)
         try:
             payload = await run_in_threadpool(opencode_service.collect, env_file)
             current = payload.get("version")
@@ -1065,7 +1065,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         session = require_user(request)
         if not csrf_ok(session, csrf_token):
             return _redirect("/opencode", error="会话校验失败，请刷新页面后重试")
-        env_file = request.app.state.settings.data_dir / "opencode.env"
+        env_file = opencode_service.config_path(request.app.state.settings.data_dir)
         try:
             await run_in_threadpool(opencode_service.install_unit, env_file)
             await run_in_threadpool(opencode_service.set_autostart, "enable")
@@ -1117,7 +1117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         session = require_user(request)
         if not csrf_ok(session, csrf_token):
             return _redirect("/opencode", error="会话校验失败，请刷新页面后重试")
-        env_file = request.app.state.settings.data_dir / "opencode.env"
+        env_file = opencode_service.config_path(request.app.state.settings.data_dir)
         try:
             await run_in_threadpool(opencode_service.reset_password, env_file)
         except (opencode_service.OpencodeConfigError, RuntimeError, ValueError) as exc:
@@ -1135,7 +1135,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse(
                 {"detail": "会话校验失败，请刷新页面后重试"}, status_code=400
             )
-        env_file = request.app.state.settings.data_dir / "opencode.env"
+        env_file = opencode_service.config_path(request.app.state.settings.data_dir)
         try:
             state = await run_in_threadpool(
                 opencode_service.upgrade_manager.start, version, env_file

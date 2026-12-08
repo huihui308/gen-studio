@@ -55,6 +55,13 @@ class OpencodeConfig:
     port: int
 
 
+def config_path(default_dir: Path) -> Path:
+    override = os.environ.get("GEN_STUDIO_OPENCODE_ENV_FILE", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return Path(default_dir) / "opencode.env"
+
+
 def _parse_env(text: str) -> dict[str, str]:
     values: dict[str, str] = {}
     for raw_line in text.splitlines():

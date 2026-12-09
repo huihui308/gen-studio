@@ -207,7 +207,7 @@ curl -s http://127.0.0.1:30021/generate -H 'Content-Type: application/json' \
 
 ## 设备控制台
 
-`web/` 是这台机器的**设备控制台**：FastAPI + Jinja2 服务端渲染（无前端构建），默认只监听 `127.0.0.1:8090`。登录后默认进入「运行状态」（`/status`），一屏读取 CPU、内存、双 GPU、系统盘与数据盘，以及已部署模型的状态；导航按 控制 / 生成 / 系统 分组。最初范围是 5 项运维需求，后续新增 H3 视频生成页、图像生成页、API Keys 页与 OpenCode 服务页：
+`web/` 是这台机器的**设备控制台**：FastAPI + Jinja2 服务端渲染（无前端构建），默认只监听 `127.0.0.1:8090`。登录后默认进入「运行状态」（`/status`），一屏读取 CPU、内存、双 GPU、系统盘与数据盘，以及已部署模型的状态；导航按 控制 / 生成 / 系统 分组。最初范围是 5 项运维需求，后续新增 H3 视频生成页、图像生成页、API Keys 页、OpenCode 服务页与 MCP Server 页：
 
 **运行状态（默认落点）** — `/status` 首屏给出整体健康条，并用统一尺寸的环形仪表展示 CPU、双 GPU、内存、系统盘 `/`、EFI 和所有数据盘；下方只列 `deployed=true` 的模型，当前为 Qwen-Image，未部署的 MiniMax H3 不占位置。每个已部署模型独占一行，左侧仪表与内存卡同尺寸，右侧显示 GPU、显存、运行时长和端口，点开可看完整指标与日志。页面每 5 秒轮询 `/status/partial`，刷新时保留展开状态。
 
@@ -221,6 +221,8 @@ curl -s http://127.0.0.1:30021/generate -H 'Content-Type: application/json' \
 8. **API Keys（后续扩展）** — `/apikeys` 管理生图服务的调用凭证：展示 OpenAI 兼容与原生两行 Base URL（带复制按钮），可创建 / 编辑描述 / 重置 / 删除 / 启停 `sk-` 密钥（表格内掩码显示，完整值只放 `data-key`），支持按描述搜索，并只读展示各 key 的调用统计。控制台是 `web/data/api_keys.json` 的唯一写方（0600、原子替换），生图服务只读该文件并在局域网调用时强制 `Authorization: Bearer`（回环豁免）。
 
 9. **OpenCode 服务（后续扩展）** — `/opencode` 管理专用用户级 `opencode.service`，监听 `100.87.176.67:4096`，默认从 `/mnt/sdb1/agent/david-wiki` 启动，使手机 OpenCode 直接显示该项目的历史会话。固定密码保存在 `web/data/opencode.env`（0600），页面提供启动、停止、重启、开机自启、密码显示/复制、设置自定义固定密码或随机重置；启动器按优先级动态选择最新可用 OpenCode 二进制，不写死版本。升级页查询 OpenCode 官方更新接口，经 `opencode upgrade --method curl <版本>` 安装，成功后才重启并用带 Basic Auth 的 `/api/info` 验证；`Restart=always` 由 systemd 负责看门狗。Desktop SSH 的 `127.0.0.1:49374` 服务保持独立。
+
+10. **MCP Server（后续扩展）** — `/mcp` 以“左侧服务目录、右侧详情”管理本机 streamable-HTTP MCP 服务，当前接入 Math-To-Manim。页面联合检查 `math-to-manim-mcp.service`、TCP 端口和真实 `initialize/tools/list` 握手，支持启动、停止、日志按需加载与显式 transient→persistent 接管。后端配置保存到 `web/data/math-to-manim-mcp.env`（0600，git 忽略），密钥不会进入 unit、日志或 API。
 
 每个模型运行在独立的 transient systemd user unit（`gen-studio-minimax-h3`、`gen-studio-qwen-image2.0`）中，因此重启控制台不会停止或重新加载正在运行的模型；控制台重启后会自动识别并接管现有 unit。
 

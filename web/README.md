@@ -10,7 +10,7 @@
 （保存后需重启，见下文）。每个模型另有独立的**模型访问地址**（`127.0.0.1` /
 `0.0.0.0`），决定该模型进程自身监听在回环还是所有网卡；默认回环。
 
-导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、OpenCode、设置）。MiniMax 页面暂时保留直达路由，但不在主导航显示。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
+导航按用途分组：**控制**（运行状态、模型控制）· **生成**（视频生成、图像生成）· **系统**（API Keys、DSH Web、OpenCode、MCP Servers、设置）。MiniMax 页面暂时保留直达路由，但不在主导航显示。登录后的默认落点与未登录回跳目标均为 `/status`；旧的 `/overview` 会 303 到 `/status`。
 
 > 前 5 项为最初约定的范围；视频 / 图像生成页是后续按要求新增的页面，不改变前 5 项行为。
 > 这里**没有**作品画廊、生成历史列表、用户注册、模型下载或公网暴露入口；控制台
@@ -99,6 +99,8 @@ web/
 │   ├── modelaccess.py       # 每个模型独立的访问地址（web/data/model_access.json）
 │   ├── generation.py        # H3 视频生成任务：校验、提交、轮询、下载
 │   ├── imagegen.py          # Qwen-Image 生图：校验、multipart 转发、base64 结果
+│   ├── mcp_servers.py       # MCP 服务目录、systemd/端口/协议探针、安装与接管
+│   ├── mcp_servers.py       # MCP 服务目录、systemd/端口/协议探针、安装与接管
 │   ├── opencode_service.py  # OpenCode 配置、systemd、健康检查与升级任务
 │   ├── auth.py              # PBKDF2 密码、用户库、会话与 CSRF
 │   ├── gpu.py               # nvidia-smi 探测（绝不回退默认显卡）
@@ -108,10 +110,10 @@ web/
 │   ├── proc.py              # /proc、ss、端口、进程组工具
 │   ├── status.py            # 状态采集：KPI + 设备 + 模型，如实标注不可用
 │   ├── ownership.py         # 归属 / 端口 → 统一状态标签（控制页与状态页共用）
-│   ├── templates/           # base / login / control / generate / image / apikeys / dsh / opencode / status / password + 共享宏
-│   └── static/              # app.css / generate.js / image.js / apikeys.js / opencode.js / status.js / control.js / dsh.js / favicon.svg
-├── tests/                   # pytest：登录、改密、启停、状态、生成、API Keys、OpenCode、设备仪表盘
-└── data/（运行时生成，不入库）  # auth.json / state.json / model_access.json / api_keys.json / api_keys_usage.json / opencode.env / logs/ / generated/
+│   ├── templates/           # base / login / control / generate / image / apikeys / dsh / opencode / mcp / status / password + 共享宏
+│   └── static/              # app.css / generate.js / image.js / apikeys.js / opencode.js / mcp.js / status.js / control.js / dsh.js / favicon.svg
+├── tests/                   # pytest：登录、改密、启停、状态、生成、API Keys、OpenCode、MCP、设备仪表盘
+└── data/（运行时生成，不入库）  # auth.json / state.json / model_access.json / api_keys.json / api_keys_usage.json / opencode.env / math-to-manim-mcp.env / logs/ / generated/
 ```
 
 ## 关键实现
@@ -219,10 +221,10 @@ web/
 │   ├── proc.py              # /proc、ss、端口、进程组工具
 │   ├── status.py            # 状态采集：KPI + 设备 + 模型，如实标注不可用
 │   ├── ownership.py         # 归属 / 端口 → 统一状态标签（控制页与状态页共用）
-│   ├── templates/           # base / login / control / generate / image / apikeys / status / password + 共享宏
-│   └── static/              # app.css / generate.js / image.js / apikeys.js / status.js / control.js / dsh.js / favicon.svg
-├── tests/                   # pytest：登录、改密、启停、状态、视频/图像生成、API Keys、设备仪表盘
-└── data/（运行时生成，不入库）  # auth.json / state.json / model_access.json / api_keys.json / api_keys_usage.json / logs/ / generated/
+│   ├── templates/           # base / login / control / generate / image / apikeys / mcp / status / password + 共享宏
+│   └── static/              # app.css / generate.js / image.js / apikeys.js / mcp.js / status.js / control.js / dsh.js / favicon.svg
+├── tests/                   # pytest：登录、改密、启停、状态、视频/图像生成、API Keys、MCP、设备仪表盘
+└── data/（运行时生成，不入库）  # auth.json / state.json / model_access.json / api_keys.json / api_keys_usage.json / math-to-manim-mcp.env / logs/ / generated/
 ```
 
 ## 关键实现
@@ -398,6 +400,14 @@ web/
 - OpenCode Desktop 通过 SSH 启动的 `127.0.0.1:49374` 服务仍是独立实例；本页只管理绑定 Tailscale 地址的 `opencode.service`。
 - **注意**：`mcode-webui` 只绑 `127.0.0.1:2233`，手机 App 走云端 relay（`agent-stream.minimax.cn`）+ 常驻的 `minimax-code app-server`，不直连局域网。
 
+### MCP Servers（2026-12-09）
+
+- 页面 `/mcp`（nav「MCP Servers」）采用左侧服务目录、右侧详情结构。当前接入 Math-To-Manim，显示 PID、内存、重启次数、启动时间、endpoint、工具列表和最近日志。
+- 状态来自三层检查：`math-to-manim-mcp.service` 的 systemd 状态、`192.168.171.198:8643` 的 TCP 监听，以及真实 MCP `initialize` → `notifications/initialized` → `tools/list` 握手；不会把过期的 `runs/mcp-server.pid` 当成状态来源。
+- 首次安装写入 `~/.config/systemd/user/math-to-manim-mcp.service` 并自动 enable。若当前仍由同名 transient unit 运行，安装只停在“待接管”，必须由登录用户在页面显式确认接管；接管只停止该 systemd unit，不会杀死任意端口占用进程。
+- 后端配置保存在 `web/data/math-to-manim-mcp.env`（目录 0700、文件 0600，git 忽略），从当前 transient unit 的 `M2M_*` / `FUGU_*` / `SAKANA_*` / `SAKAA_*` 白名单变量导入；密钥不进入 unit、日志、页面或 API 响应。
+- 日志按需请求 `GET /api/mcp/math-to-manim/logs`；启动/停止/安装/接管均要求登录与 CSRF。排查命令：`systemctl --user status math-to-manim-mcp.service`、`journalctl --user -u math-to-manim-mcp.service -n 80`。
+
 ### 运行状态（诚实呈现）
 
 - 每个字段为 `{label, value, available, source, note}`；`available=false` 时
@@ -481,6 +491,7 @@ web/
 - `web/data/api_keys.json` — 生图服务的 API Key（0600；控制台唯一写方，生图服务只读；不存在 = 服务不鉴权）。
 - `web/data/api_keys_usage.json` — 每个 key 的调用次数与最近使用（0600；生图服务写、控制台只读）。
 - `web/data/opencode.env` — OpenCode 固定密码与监听地址（0600；控制台生成，git 忽略）。
+- `web/data/math-to-manim-mcp.env` — Math-To-Manim MCP 后端配置（0600；安装时从当前 transient unit 导入，git 忽略）。
 - `web/data/logs/<model>.log` — 由控制台启动的模型 stdout/stderr。
 - `web/data/generated/<job_id>.mp4` — 视频生成成功后下载的 MP4（目录 0700、文件 0600；没有历史索引）。
 
@@ -514,6 +525,9 @@ CSRF、未登录 401、异步任务成功/失败、视频端点、提示词回�
 比较与白名单（拒绝命令形态）、npm dist-tags 解析、dry-run 预检后带
 `--allow-scripts` 名单、重复任务与非法版本拒绝、页面升级卡片、接口未登录 401、
 CSRF 拒绝、启动后台任务。
+MCP 覆盖：catalog、transient/persistent 状态映射、端口冲突下启停权限分离、真实
+streamable-HTTP 握手与 SSE 解析、并发探针 single-flight、环境变量白名单与 0600
+权限、unit 渲染、安装/接管命令边界、日志 API、页面鉴权与 CSRF。
 
 ## 手动验收清单
 
@@ -546,6 +560,10 @@ CSRF 拒绝、启动后台任务。
 13. 同页「磁盘空间」表 → 与 `df --output=used,avail,pcent /` 对照，挂载点、容量与
     使用率一致（百分比向上取整，与 df 同为 39% 而非四舍五入的 38%）；等 5 秒看数值
     随 partial 刷新。
+14. 打开「MCP Servers」→ 当前 transient 服务应显示「临时服务运行中」、PID、8643 端口和
+    7 个工具；展开日志应通过 API 按需加载。点击「安装常驻服务」后确认出现接管入口；
+    确认接管后 `systemctl --user show math-to-manim-mcp.service -p UnitFileState -p ActiveState -p MainPID`
+    应为 `enabled/active/running` 且有 MainPID，实际 `tools/list` 仍返回 7 个工具。
 
 ## 边界与已知限制
 

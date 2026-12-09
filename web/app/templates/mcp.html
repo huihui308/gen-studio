@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}MCP Servers{% endblock %}
+{% block body_class %}mcp-body{% endblock %}
+{% block content %}
+{% set service = payload.selected %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">扩展服务 · MCP 服务目录</p>
+    <h1>MCP Servers</h1>
+    <p class="lede">统一查看本机 MCP 服务的 systemd、端口和协议健康，并执行受控的启动、停止与持久服务接管。</p>
+  </div>
+  <div class="head-meta">
+    <span class="chip" data-state="{{ service.health.tone }}">{{ service.health.label }}</span>
+    <button class="btn btn-outline btn-sm" id="mcp-refresh" type="button">刷新</button>
+  </div>
+</section>
+
+<section class="card mcp-summary" aria-label="MCP 汇总">
+  <div><span>已接入</span><strong>{{ payload.servers | length }}</strong></div>
+  <div><span>运行中</span><strong>{{ payload.servers | selectattr("active") | list | length }}</strong></div>
+  <div><span>需要处理</span><strong>{{ payload.servers | rejectattr("health.tone", "equalto", "ok") | list | length }}</strong></div>
+  <div><span>Endpoint</span><strong class="mono">{{ service.endpoint }}</strong></div>
+</section>
+
+<section class="mcp-directory">
+  <aside class="mcp-directory-list" aria-label="MCP 服务目录">
+    <div class="mcp-directory-head"><span>本机服务</span><span>{{ payload.servers | length }}</span></div>
+    {% for server in payload.servers %}
+    <a class="mcp-server-row{% if server.id == service.id %} is-active{% endif %}" href="/mcp?server={{ server.id }}">
+      <span class="mcp-server-dot" data-state="{{ server.health.tone }}" aria-hidden="true"></span>
+      <span class="mcp-server-copy">
+        <strong>{{ server.name }}</strong>
+        <span class="mono">{{ server.endpoint }}</span>
+        <small>{{ server.health.label }} · {{ server.mcp.tools | length }} tools</small>
+      </span>
+    </a>
+    {% endfor %}
+  </aside>
+
+  <div class="mcp-detail">
+    <div class="mcp-detail-head">
+      <div>
+        <span class="chip" data-state="{{ service.health.tone }}">{{ service.health.label }}</span>
+        <h2>{{ service.name }}</h2>
+        <p>{{ service.description }} · {{ service.unit_kind }} · <span class="mono">{{ service.endpoint }}</span></p>
+      </div>
+      <div class="mcp-actions">
+        {% if service.can_install %}
+        <form method="post" action="/mcp/{{ service.id }}/install">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-outline btn-sm" type="submit">安装常驻服务</button>
+        </form>
+        {% endif %}
+        {% if service.can_take_over %}
+        <form method="post" action="/mcp/{{ service.id }}/takeover">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-primary btn-sm" type="submit" data-confirm="确认停止临时服务并切换到持久服务？MCP 会短暂中断。">接管临时服务</button>
+        </form>
+        {% endif %}
+        {% if service.can_start %}
+        <form method="post" action="/mcp/{{ service.id }}/action">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-primary btn-sm" type="submit" name="action" value="start">启动</button>
+        </form>
+        {% endif %}
+        {% if service.can_stop %}
+        <form method="post" action="/mcp/{{ service.id }}/action">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-danger-ghost btn-sm" type="submit" name="action" value="stop" data-confirm="确认停止 {{ service.name }} MCP 服务？">停止</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <dl class="mcp-metrics">
+      <div><dt>PID</dt><dd class="mono">{{ service.pid or '—' }}</dd></div>
+      <div><dt>内存</dt><dd class="mono">{{ service.memory or '—' }}</dd></div>
+      <div><dt>重启次数</dt><dd class="mono">{{ service.restarts }}</dd></div>
+      <div><dt>启动时间</dt><dd>{{ service.since or '—' }}</dd></div>
+    </dl>
+
+    <div class="mcp-health-grid">
+      <div class="mcp-health-step" data-state="{{ 'ok' if service.unit_kind != 'none' and service.active else 'warn' }}">
+        <span class="mcp-health-mark" aria-hidden="true">1</span>
+        <strong>systemd 进程</strong>
+        <p>{{ service.unit_kind }} · {{ service.state or 'unknown' }} / {{ service.sub or '—' }}</p>
+      </div>
+      <div class="mcp-health-step" data-state="{{ 'ok' if service.port_open and service.port_owner_matches else 'warn' }}">
+        <span class="mcp-health-mark" aria-hidden="true">2</span>
+        <strong>TCP 端口</strong>
+        <p>{{ service.endpoint }} · {{ '监听中' if service.port_open else '未监听' }}</p>
+      </div>
+      <div class="mcp-health-step" data-state="{{ 'ok' if service.mcp.ok else 'error' }}">
+        <span class="mcp-health-mark" aria-hidden="true">3</span>
+        <strong>MCP 协议</strong>
+        <p>{% if service.mcp.ok %}{{ service.mcp.server_name }} · {{ service.mcp.tools | length }} tools{% else %}{{ service.mcp.error or '不可用' }}{% endif %}</p>
+      </div>
+    </div>
+
+    <div class="mcp-tools" aria-label="MCP 工具">
+      {% for tool in service.mcp.tools %}
+      <code>{{ tool }}</code>
+      {% else %}
+      <span class="fact-note">没有可展示的 MCP 工具。</span>
+      {% endfor %}
+    </div>
+
+    <details class="mcp-logs" data-mcp-logs-url="/api/mcp/{{ service.id }}/logs">
+      <summary>最近日志</summary>
+      <pre class="log" data-mcp-log-output>展开后加载最近 80 行日志。</pre>
+    </details>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/mcp.js?v=1"></script>{% endblock %}

@@ -8,6 +8,7 @@ from app.mcp_servers import (
     classify_health,
     collect_server,
     get_spec,
+    invalidate,
     probe_mcp,
     unit_snapshot,
 )
@@ -150,6 +151,7 @@ def test_concurrent_collection_uses_one_probe(monkeypatch):
 
     calls = 0
     calls_lock = threading.Lock()
+    invalidate("math-to-manim")
 
     def slow_probe(server_id):
         nonlocal calls

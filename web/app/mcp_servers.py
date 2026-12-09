@@ -783,6 +783,21 @@ def _systemctl(*args: str, timeout: float = 20.0) -> None:
         raise RuntimeError(detail[-1] if detail else f"systemctl {args[0]} 失败")
 
 
+def _reset_failed(spec: McpServerSpec) -> None:
+    proc_result = _run(
+        ["systemctl", "--user", "reset-failed", spec.unit], timeout=20.0
+    )
+    if proc_result is None:
+        raise RuntimeError("无法执行 systemctl --user reset-failed")
+    if proc_result.returncode == 0:
+        return
+    detail = (proc_result.stderr or proc_result.stdout or "").strip()
+    lowered = detail.lower()
+    if "not loaded" in lowered or "not-found" in lowered:
+        return
+    raise RuntimeError(detail or "systemctl reset-failed 失败")
+
+
 def install_unit(server_id: str) -> dict[str, object]:
     spec = get_spec(server_id)
     if spec is None:
@@ -844,7 +859,7 @@ def takeover(server_id: str) -> None:
     if not env["configured"]:
         raise RuntimeError("持久服务环境配置缺失，无法接管临时服务")
     _systemctl("stop", spec.unit)
-    _systemctl("reset-failed", spec.unit)
+    _reset_failed(spec)
     _systemctl("daemon-reload")
     _systemctl("enable", spec.unit)
     _systemctl("start", spec.unit)

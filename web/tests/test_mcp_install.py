@@ -216,6 +216,46 @@ def test_takeover_refuses_before_persistent_unit_is_installed(
     assert calls == []
 
 
+def test_takeover_tolerates_transient_unit_auto_unload(monkeypatch, tmp_path):
+    calls = []
+    spec = replace(
+        get_spec("math-to-manim"),
+        env_file=tmp_path / "mcp.env",
+        unit_dir=tmp_path / "systemd",
+    )
+    spec.unit_dir.mkdir()
+    (spec.unit_dir / spec.unit).write_text("[Unit]\n", encoding="utf-8")
+    monkeypatch.setattr("app.mcp_servers.get_spec", lambda server_id: spec)
+    monkeypatch.setattr(
+        "app.mcp_servers.unit_snapshot",
+        lambda spec: UnitSnapshot(
+            "transient", True, "loaded", "active", "running", "1", 0, "0", "", {}
+        ),
+    )
+    monkeypatch.setattr(
+        "app.mcp_servers.ensure_env_file",
+        lambda spec, snapshot: {"configured": True, "missing": []},
+    )
+
+    def fake_run(args, timeout=5):
+        calls.append(args)
+        if args[-2:] == ["reset-failed", "math-to-manim-mcp.service"]:
+            return SimpleNamespace(
+                returncode=1,
+                stdout="",
+                stderr="Unit math-to-manim-mcp.service not loaded.",
+            )
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("app.mcp_servers._run", fake_run)
+    monkeypatch.setattr(
+        "app.mcp_servers.collect_server",
+        lambda server_id: {"health": {"tone": "ok"}},
+    )
+    takeover("math-to-manim")
+    assert ["systemctl", "--user", "start", "math-to-manim-mcp.service"] in calls
+
+
 def test_logs_read_only_the_last_requested_lines(monkeypatch):
     monkeypatch.setattr(
         "app.mcp_servers._run",

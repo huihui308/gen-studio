@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import json
 import shlex
 import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import proc
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parents[1]
 STARTING = {"activating", "start", "start-pre", "start-post", "reload"}
 STOPPING = {"deactivating", "stop", "stop-pre", "stop-post"}
+CACHE_TTL = 3.0
 
 
 @dataclass(frozen=True)
@@ -74,6 +82,10 @@ CATALOG = {
     ),
 }
 MCP_ORDER = ("math-to-manim",)
+
+_CACHE: dict[str, tuple[float, dict[str, object]]] = {}
+_LOCKS: dict[str, threading.Lock] = {}
+_LOCKS_GUARD = threading.Lock()
 
 
 def get_spec(server_id: str) -> McpServerSpec | None:
@@ -357,3 +369,254 @@ def classify_health(
         can_install=can_install,
         can_take_over=False,
     )
+
+
+def _response_json(content_type: str, body: bytes) -> dict[str, object] | None:
+    text = body.decode("utf-8", errors="replace").strip()
+    if not text:
+        return None
+    if "text/event-stream" in content_type:
+        for line in text.splitlines():
+            if line.startswith("data:"):
+                payload = json.loads(line[5:].strip())
+                if isinstance(payload, dict):
+                    return payload
+        raise ValueError("MCP SSE 响应缺少 data JSON")
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError("MCP 响应不是 JSON 对象")
+    return payload
+
+
+def _mcp_rpc(
+    spec: McpServerSpec,
+    session_id: str | None,
+    payload: dict[str, object],
+    timeout: float,
+) -> tuple[dict[str, str], dict[str, object] | None]:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+    }
+    if session_id:
+        headers["Mcp-Session-Id"] = session_id
+    request = urllib.request.Request(
+        f"http://{spec.host}:{spec.port}/mcp",
+        data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            response_headers = {
+                key.lower(): value for key, value in response.headers.items()
+            }
+            body = response.read()
+            parsed = _response_json(
+                response_headers.get("content-type", ""), body
+            )
+            return response_headers, parsed
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace").strip()
+        raise RuntimeError(
+            f"MCP HTTP {exc.code}" + (f": {detail[:240]}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"MCP 连接失败：{exc.reason}") from exc
+
+
+def _delete_session(
+    spec: McpServerSpec, session_id: str, timeout: float
+) -> None:
+    request = urllib.request.Request(
+        f"http://{spec.host}:{spec.port}/mcp",
+        headers={"Mcp-Session-Id": session_id},
+        method="DELETE",
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=timeout):
+        pass
+
+
+def probe_mcp(
+    spec: McpServerSpec, timeout: float = 3.0
+) -> dict[str, object]:
+    started = time.monotonic()
+    session_id: str | None = None
+    try:
+        headers, initialized = _mcp_rpc(
+            spec,
+            None,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "gen-studio", "version": "0.1"},
+                },
+            },
+            timeout,
+        )
+        session_id = headers.get("mcp-session-id")
+        if not session_id:
+            raise ValueError("MCP initialize 未返回 Mcp-Session-Id")
+        if not initialized or "result" not in initialized:
+            raise ValueError("MCP initialize 响应缺少 result")
+        result = initialized["result"]
+        if not isinstance(result, dict):
+            raise ValueError("MCP initialize result 格式无效")
+        _mcp_rpc(
+            spec,
+            session_id,
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            timeout,
+        )
+        _, tool_response = _mcp_rpc(
+            spec,
+            session_id,
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+            timeout,
+        )
+        if not tool_response or not isinstance(tool_response.get("result"), dict):
+            raise ValueError("MCP tools/list 响应缺少 result")
+        raw_tools = tool_response["result"].get("tools")
+        if not isinstance(raw_tools, list):
+            raise ValueError("MCP tools/list 响应缺少 tools")
+        tools = sorted(
+            str(tool["name"])
+            for tool in raw_tools
+            if isinstance(tool, dict) and tool.get("name")
+        )
+        server_info = result.get("serverInfo")
+        server_info = server_info if isinstance(server_info, dict) else {}
+        latency = max(0, int((time.monotonic() - started) * 1000))
+        return {
+            "ok": True,
+            "server_name": server_info.get("name"),
+            "server_version": server_info.get("version"),
+            "protocol_version": result.get("protocolVersion"),
+            "tools": tools,
+            "latency_ms": latency,
+            "error": None,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "server_name": None,
+            "server_version": None,
+            "protocol_version": None,
+            "tools": [],
+            "latency_ms": None,
+            "error": str(exc),
+        }
+    finally:
+        if session_id:
+            try:
+                _delete_session(spec, session_id, timeout)
+            except Exception:
+                pass
+
+
+def _memory(raw: str) -> str | None:
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return None
+    if value <= 0 or value >= 2**63:
+        return None
+    return f"{value / 1024**3:.1f} GB"
+
+
+def _port_owner_matches(spec: McpServerSpec) -> bool:
+    pid = proc.listener_pid(spec.port)
+    if pid is None:
+        return False
+    info = proc.proc_info(pid)
+    return bool(info and proc.marker_match(info.cmdline, spec.markers))
+
+
+def _collect_uncached(server_id: str) -> dict[str, object]:
+    spec = get_spec(server_id)
+    if spec is None:
+        raise ValueError(f"未知 MCP server：{server_id}")
+    snapshot = unit_snapshot(spec)
+    port_open = proc.port_open(spec.port, host=spec.host, timeout=0.6)
+    processes = proc.find_processes_by_markers(spec.markers)
+    process_matches = bool(processes)
+    port_owner_matches = _port_owner_matches(spec) if port_open else False
+    mcp = (
+        probe_mcp(spec)
+        if snapshot.active_state == "active" and port_open
+        else {
+            "ok": False,
+            "server_name": None,
+            "server_version": None,
+            "protocol_version": None,
+            "tools": [],
+            "latency_ms": None,
+            "error": "服务未运行或端口未监听",
+        }
+    )
+    health = classify_health(
+        snapshot,
+        port_open=port_open,
+        port_owner_matches=port_owner_matches,
+        process_matches=process_matches,
+        mcp_ok=bool(mcp["ok"]),
+    )
+    return {
+        "id": spec.server_id,
+        "name": spec.name,
+        "description": spec.description,
+        "installed": snapshot.persistent_installed,
+        "persistent_installed": snapshot.persistent_installed,
+        "unit_kind": snapshot.unit_kind,
+        "managed": snapshot.unit_kind != "none",
+        "active": snapshot.active_state == "active",
+        "state": snapshot.active_state,
+        "sub": snapshot.sub_state,
+        "pid": snapshot.main_pid,
+        "memory": _memory(snapshot.memory_current),
+        "restarts": snapshot.restarts,
+        "since": snapshot.since,
+        "host": spec.host,
+        "port": spec.port,
+        "endpoint": f"{spec.host}:{spec.port}",
+        "port_open": port_open,
+        "process_matches": process_matches,
+        "port_owner_matches": port_owner_matches,
+        "can_start": health["can_start"],
+        "can_stop": health["can_stop"],
+        "can_install": health["can_install"],
+        "can_take_over": health["can_take_over"],
+        "env": {"configured": False, "missing": list(spec.required_env)},
+        "mcp": mcp,
+        "health": health,
+    }
+
+
+def _lock_for(server_id: str) -> threading.Lock:
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(server_id, threading.Lock())
+
+
+def collect_server(server_id: str) -> dict[str, object]:
+    now = time.monotonic()
+    cached = _CACHE.get(server_id)
+    if cached is not None and cached[0] > now:
+        return dict(cached[1])
+    with _lock_for(server_id):
+        now = time.monotonic()
+        cached = _CACHE.get(server_id)
+        if cached is not None and cached[0] > now:
+            return dict(cached[1])
+        value = _collect_uncached(server_id)
+        _CACHE[server_id] = (now + CACHE_TTL, value)
+        return dict(value)
+
+
+def invalidate(server_id: str) -> None:
+    _CACHE.pop(server_id, None)

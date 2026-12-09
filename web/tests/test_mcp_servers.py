@@ -3,7 +3,14 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from app.mcp_servers import UnitSnapshot, classify_health, get_spec, unit_snapshot
+from app.mcp_servers import (
+    UnitSnapshot,
+    classify_health,
+    collect_server,
+    get_spec,
+    probe_mcp,
+    unit_snapshot,
+)
 
 
 def test_catalog_defines_math_to_manim():
@@ -87,3 +94,82 @@ def test_port_conflict_does_not_disable_stopping_an_active_unit():
     assert health["tone"] == "error"
     assert health["can_start"] is False
     assert health["can_stop"] is True
+
+
+def test_probe_runs_initialize_initialized_tools_list_and_delete(monkeypatch):
+    spec = get_spec("math-to-manim")
+    calls = []
+
+    def fake_rpc(spec, session_id, payload, timeout):
+        calls.append((session_id, payload["method"]))
+        if payload["method"] == "initialize":
+            return {"mcp-session-id": "sid-1"}, {
+                "result": {
+                    "protocolVersion": "2025-06-18",
+                    "serverInfo": {"name": "math_to_manim_mcp", "version": "1.1.0"},
+                }
+            }
+        if payload["method"] == "tools/list":
+            return {"mcp-session-id": "sid-1"}, {
+                "result": {
+                    "tools": [
+                        {"name": "m2m_get_job"},
+                        {"name": "m2m_list_runs"},
+                    ]
+                }
+            }
+        return {"mcp-session-id": "sid-1"}, None
+
+    monkeypatch.setattr("app.mcp_servers._mcp_rpc", fake_rpc)
+    monkeypatch.setattr(
+        "app.mcp_servers._delete_session",
+        lambda *args: calls.append((args[1], "DELETE")),
+    )
+    result = probe_mcp(spec)
+
+    assert result["ok"] is True
+    assert result["server_name"] == "math_to_manim_mcp"
+    assert result["tools"] == ["m2m_get_job", "m2m_list_runs"]
+    assert calls[-1] == ("sid-1", "DELETE")
+
+
+def test_non_mcp_listener_reports_protocol_error(monkeypatch):
+    spec = get_spec("math-to-manim")
+    monkeypatch.setattr(
+        "app.mcp_servers._mcp_rpc",
+        lambda *args: (_ for _ in ()).throw(ValueError("expected JSON")),
+    )
+    result = probe_mcp(spec)
+    assert result["ok"] is False
+    assert "expected JSON" in result["error"]
+
+
+def test_concurrent_collection_uses_one_probe(monkeypatch):
+    import threading
+    import time
+
+    calls = 0
+    calls_lock = threading.Lock()
+
+    def slow_probe(server_id):
+        nonlocal calls
+        with calls_lock:
+            calls += 1
+        time.sleep(0.05)
+        return {"id": server_id, "health": {"tone": "ok"}}
+
+    monkeypatch.setattr("app.mcp_servers._collect_uncached", slow_probe)
+    results = []
+    threads = [
+        threading.Thread(
+            target=lambda: results.append(collect_server("math-to-manim"))
+        )
+        for _ in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert calls == 1
+    assert len(results) == 2

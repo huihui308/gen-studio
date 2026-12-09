@@ -801,3 +801,60 @@ def install_unit(server_id: str) -> dict[str, object]:
     _systemctl("start", spec.unit)
     invalidate(server_id)
     return {"status": "started", "notice": "持久服务已安装并启动"}
+
+
+def control(server_id: str, action: str) -> None:
+    spec = get_spec(server_id)
+    if spec is None:
+        raise ValueError(f"未知 MCP server：{server_id}")
+    if action not in {"start", "stop"}:
+        raise ValueError("不支持的 MCP 服务操作")
+    _systemctl(action, spec.unit)
+    invalidate(server_id)
+
+
+def takeover(server_id: str) -> None:
+    spec = get_spec(server_id)
+    if spec is None:
+        raise ValueError(f"未知 MCP server：{server_id}")
+    snapshot = unit_snapshot(spec)
+    if snapshot.unit_kind != "transient" or snapshot.active_state != "active":
+        raise RuntimeError("当前服务不是运行中的临时 systemd unit，无法接管")
+    _systemctl("stop", spec.unit)
+    _systemctl("reset-failed", spec.unit)
+    _systemctl("daemon-reload")
+    _systemctl("start", spec.unit)
+    invalidate(server_id)
+    for _ in range(20):
+        status = collect_server(server_id)
+        if status.get("health", {}).get("tone") == "ok":
+            return
+        time.sleep(0.2)
+    raise RuntimeError("持久服务已启动，但 MCP 健康检查未通过")
+
+
+def read_logs(server_id: str, lines: int = 80) -> list[str]:
+    spec = get_spec(server_id)
+    if spec is None:
+        raise ValueError(f"未知 MCP server：{server_id}")
+    count = max(1, min(int(lines), 500))
+    proc_result = _run(
+        [
+            "journalctl",
+            "--user",
+            "-u",
+            spec.unit,
+            "-o",
+            "cat",
+            "--no-pager",
+            "-n",
+            str(count),
+        ],
+        timeout=8.0,
+    )
+    if proc_result is None:
+        raise RuntimeError("无法读取 systemd 用户服务日志")
+    if proc_result.returncode != 0:
+        detail = (proc_result.stderr or proc_result.stdout or "").strip()
+        raise RuntimeError(detail or "读取 systemd 用户服务日志失败")
+    return proc_result.stdout.splitlines()[-count:]

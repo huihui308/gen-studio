@@ -3,12 +3,17 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
+
 from app.mcp_servers import (
     UnitSnapshot,
+    control,
     ensure_env_file,
     get_spec,
     install_unit,
+    read_logs,
     render_unit,
+    takeover,
 )
 
 
@@ -102,3 +107,56 @@ def test_install_writes_unit_enables_and_waits_for_takeover(tmp_path, monkeypatc
         ["systemctl", "--user", "daemon-reload"],
         ["systemctl", "--user", "enable", "math-to-manim-mcp.service"],
     ]
+
+
+def test_control_whitelists_start_and_stop(monkeypatch):
+    called = []
+    monkeypatch.setattr(
+        "app.mcp_servers._run",
+        lambda args, timeout=5: called.append(args)
+        or SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+    control("math-to-manim", "start")
+    control("math-to-manim", "stop")
+    assert called == [
+        ["systemctl", "--user", "start", "math-to-manim-mcp.service"],
+        ["systemctl", "--user", "stop", "math-to-manim-mcp.service"],
+    ]
+    with pytest.raises(ValueError):
+        control("math-to-manim", "restart")
+
+
+def test_takeover_stops_only_transient_unit_then_starts_persistent(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "app.mcp_servers.unit_snapshot",
+        lambda spec: UnitSnapshot(
+            "transient", True, "loaded", "active", "running", "1", 0, "0", "", {}
+        ),
+    )
+    monkeypatch.setattr(
+        "app.mcp_servers._run",
+        lambda args, timeout=5: calls.append(args)
+        or SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+    monkeypatch.setattr(
+        "app.mcp_servers.collect_server",
+        lambda server_id: {"health": {"tone": "ok"}},
+    )
+    takeover("math-to-manim")
+    assert calls == [
+        ["systemctl", "--user", "stop", "math-to-manim-mcp.service"],
+        ["systemctl", "--user", "reset-failed", "math-to-manim-mcp.service"],
+        ["systemctl", "--user", "daemon-reload"],
+        ["systemctl", "--user", "start", "math-to-manim-mcp.service"],
+    ]
+
+
+def test_logs_read_only_the_last_requested_lines(monkeypatch):
+    monkeypatch.setattr(
+        "app.mcp_servers._run",
+        lambda args, timeout=5: SimpleNamespace(
+            returncode=0, stdout="line one\nline two\n", stderr=""
+        ),
+    )
+    assert read_logs("math-to-manim", lines=2) == ["line one", "line two"]

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -19,6 +21,8 @@ REPO_ROOT = BASE_DIR.parents[1]
 STARTING = {"activating", "start", "start-pre", "start-post", "reload"}
 STOPPING = {"deactivating", "stop", "stop-pre", "stop-post"}
 CACHE_TTL = 3.0
+API_COMMANDS = {"fugu-api", "sakana-api", "sakaa-api"}
+ENV_PREFIXES = ("M2M_", "FUGU_", "SAKANA_", "SAKAA_")
 
 
 @dataclass(frozen=True)
@@ -116,6 +120,10 @@ def _parse_environment(raw: str) -> dict[str, str]:
         if separator and key:
             values[key] = value
     return values
+
+
+def parse_environment(raw: str) -> dict[str, str]:
+    return _parse_environment(raw)
 
 
 def show_unit(spec: McpServerSpec) -> dict[str, str]:
@@ -620,3 +628,176 @@ def collect_server(server_id: str) -> dict[str, object]:
 
 def invalidate(server_id: str) -> None:
     _CACHE.pop(server_id, None)
+
+
+def _read_env_file(path: Path) -> dict[str, str]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except OSError as exc:
+        raise RuntimeError(f"无法读取 MCP 环境文件：{exc}") from exc
+    values: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key:
+            values[key] = value.strip()
+    return values
+
+
+def _allowed_env(values: dict[str, str]) -> dict[str, str]:
+    return {
+        key: value
+        for key, value in values.items()
+        if key.startswith(ENV_PREFIXES)
+        and "\x00" not in value
+        and "\n" not in value
+        and "\r" not in value
+    }
+
+
+def _missing_env(spec: McpServerSpec, values: dict[str, str]) -> list[str]:
+    missing = [key for key in spec.required_env if not values.get(key)]
+    command = values.get("M2M_COMMAND", "")
+    if command in API_COMMANDS:
+        if not values.get("FUGU_BASE_URL"):
+            missing.append("FUGU_BASE_URL")
+        if not any(
+            values.get(key)
+            for key in ("FUGU_API_KEY", "SAKANA_API_KEY", "SAKAA_API_KEY")
+        ):
+            missing.append("FUGU_API_KEY")
+    return missing
+
+
+def _write_env_file(path: Path, values: dict[str, str]) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.parent.chmod(0o700)
+    except OSError:
+        pass
+    content = "\n".join(f"{key}={values[key]}" for key in sorted(values)) + "\n"
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", dir=str(path.parent), text=True
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temp_name, 0o600)
+        os.replace(temp_name, path)
+        os.chmod(path, 0o600)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except OSError:
+            pass
+        raise
+
+
+def ensure_env_file(
+    spec: McpServerSpec, snapshot: UnitSnapshot
+) -> dict[str, object]:
+    existing = _read_env_file(spec.env_file)
+    values = _allowed_env(existing or snapshot.environment)
+    missing = _missing_env(spec, values)
+    if missing:
+        return {"configured": False, "missing": sorted(set(missing))}
+    if not spec.env_file.exists() or existing != values:
+        _write_env_file(spec.env_file, values)
+    try:
+        spec.env_file.chmod(0o600)
+    except OSError:
+        pass
+    return {"configured": True, "missing": []}
+
+
+def render_unit(spec: McpServerSpec) -> str:
+    return (
+        "[Unit]\n"
+        f"Description={spec.name} MCP server for gen-studio\n"
+        "After=network-online.target\n"
+        "Wants=network-online.target\n"
+        "\n"
+        "[Service]\n"
+        "Type=simple\n"
+        f"WorkingDirectory={spec.workdir}\n"
+        f"Environment=HOME={Path.home()}\n"
+        f"EnvironmentFile={spec.env_file}\n"
+        f"ExecStart={spec.binary} serve-mcp --transport streamable-http "
+        f"--host {spec.host} --port {spec.port}\n"
+        "Restart=on-failure\n"
+        "RestartSec=3\n"
+        "TimeoutStopSec=20\n"
+        "KillMode=mixed\n"
+        "\n"
+        "[Install]\n"
+        "WantedBy=default.target\n"
+    )
+
+
+def _write_unit(spec: McpServerSpec) -> Path:
+    spec.unit_dir.mkdir(parents=True, exist_ok=True)
+    target = spec.unit_dir / spec.unit
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{spec.unit}.", dir=str(spec.unit_dir), text=True
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(render_unit(spec))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temp_name, 0o644)
+        os.replace(temp_name, target)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except OSError:
+            pass
+        raise
+    return target
+
+
+def _systemctl(*args: str, timeout: float = 20.0) -> None:
+    proc_result = _run(["systemctl", "--user", *args], timeout=timeout)
+    if proc_result is None:
+        raise RuntimeError("无法执行 systemctl --user")
+    if proc_result.returncode != 0:
+        detail = (proc_result.stderr or proc_result.stdout or "").strip().splitlines()
+        raise RuntimeError(detail[-1] if detail else f"systemctl {args[0]} 失败")
+
+
+def install_unit(server_id: str) -> dict[str, object]:
+    spec = get_spec(server_id)
+    if spec is None:
+        raise ValueError(f"未知 MCP server：{server_id}")
+    snapshot = unit_snapshot(spec)
+    env = ensure_env_file(spec, snapshot)
+    if not env["configured"]:
+        missing = "、".join(str(item) for item in env["missing"])
+        raise RuntimeError(f"MCP 环境配置缺失：{missing}")
+    _write_unit(spec)
+    _systemctl("daemon-reload")
+    _systemctl("enable", spec.unit)
+    invalidate(server_id)
+    if snapshot.unit_kind == "transient" and snapshot.active_state == "active":
+        return {
+            "status": "takeover_required",
+            "notice": "持久服务已安装，当前仍由临时服务运行；请执行显式接管",
+        }
+    if snapshot.active_state == "active":
+        return {"status": "already_running", "notice": "服务已在运行"}
+    if proc.port_open(spec.port, host=spec.host, timeout=0.6):
+        return {
+            "status": "port_conflict",
+            "notice": "持久服务已安装，但端口被占用，未自动启动",
+        }
+    _systemctl("start", spec.unit)
+    invalidate(server_id)
+    return {"status": "started", "notice": "持久服务已安装并启动"}

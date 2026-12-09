@@ -151,3 +151,18 @@ def test_install_and_takeover_routes_preserve_selection(client, monkeypatch):
     assert installed.headers["location"].startswith("/mcp?server=math-to-manim")
     assert taken_over.headers["location"].startswith("/mcp?server=math-to-manim")
     assert calls == [("install", "math-to-manim"), ("takeover", "math-to-manim")]
+
+
+def test_mcp_page_exposes_health_actions_and_lazy_log_hook(client, monkeypatch):
+    login(client)
+    monkeypatch.setattr(
+        "app.main.mcp_servers.get_spec", lambda server_id: PAYLOAD_SPEC
+    )
+    monkeypatch.setattr(
+        "app.main.mcp_servers.collect_server", lambda server_id: PAYLOAD
+    )
+    page = client.get("/mcp?server=math-to-manim")
+    assert 'class="mcp-directory"' in page.text
+    assert 'class="mcp-health-step"' in page.text
+    assert 'data-mcp-logs-url="/api/mcp/math-to-manim/logs"' in page.text
+    assert '<script src="/static/mcp.js' in page.text

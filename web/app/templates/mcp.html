@@ -11,7 +11,7 @@
   </div>
   <div class="head-meta">
     <span class="chip" data-state="{{ service.health.tone }}">{{ service.health.label }}</span>
-    <a class="btn btn-ghost btn-sm" href="/mcp?server={{ service.id }}">刷新</a>
+    <button class="btn btn-outline btn-sm" id="mcp-refresh" type="button">刷新</button>
   </div>
 </section>
 
@@ -22,7 +22,7 @@
   <div><span>Endpoint</span><strong class="mono">{{ service.endpoint }}</strong></div>
 </section>
 
-<section class="card mcp-directory">
+<section class="mcp-directory">
   <aside class="mcp-directory-list" aria-label="MCP 服务目录">
     <div class="mcp-directory-head"><span>本机服务</span><span>{{ payload.servers | length }}</span></div>
     {% for server in payload.servers %}
@@ -112,3 +112,4 @@
   </div>
 </section>
 {% endblock %}
+{% block scripts %}<script src="/static/mcp.js?v=1"></script>{% endblock %}

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from dataclasses import replace
 
 from app.mcp_servers import (
     UnitSnapshot,
@@ -45,12 +46,30 @@ def test_transient_service_is_running_but_not_persistently_installed():
     )
     assert health["label"] == "临时服务运行中"
     assert health["can_stop"] is True
-    assert health["can_take_over"] is True
+    assert health["can_take_over"] is False
     assert health["can_install"] is True
 
 
-def test_unit_snapshot_detects_transient_service(monkeypatch):
-    spec = get_spec("math-to-manim")
+def test_installed_transient_service_can_be_taken_over():
+    snapshot = UnitSnapshot(
+        "transient", True, "loaded", "active", "running", "1", 0, "0", "", {}
+    )
+    health = classify_health(
+        snapshot,
+        port_open=True,
+        port_owner_matches=True,
+        process_matches=True,
+        mcp_ok=True,
+    )
+    assert health["can_install"] is False
+    assert health["can_take_over"] is True
+
+
+def test_unit_snapshot_detects_transient_service(monkeypatch, tmp_path):
+    spec = replace(
+        get_spec("math-to-manim"),
+        unit_dir=tmp_path / "systemd",
+    )
     monkeypatch.setattr(
         "app.mcp_servers._run",
         lambda *a, **k: SimpleNamespace(
@@ -70,6 +89,36 @@ def test_unit_snapshot_detects_transient_service(monkeypatch):
     snapshot = unit_snapshot(spec)
     assert snapshot.unit_kind == "transient"
     assert snapshot.persistent_installed is False
+
+
+def test_unit_snapshot_sees_persistent_file_behind_transient_unit(
+    monkeypatch, tmp_path
+):
+    spec = replace(
+        get_spec("math-to-manim"),
+        unit_dir=tmp_path / "systemd",
+    )
+    spec.unit_dir.mkdir()
+    (spec.unit_dir / spec.unit).write_text("[Unit]\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "app.mcp_servers._run",
+        lambda *a, **k: SimpleNamespace(
+            returncode=0,
+            stdout=(
+                "LoadState=loaded\n"
+                "ActiveState=active\n"
+                "SubState=running\n"
+                "MainPID=159839\n"
+                "UnitFileState=transient\n"
+                "FragmentPath=/run/user/1000/systemd/transient/"
+                "math-to-manim-mcp.service\n"
+            ),
+            stderr="",
+        ),
+    )
+    snapshot = unit_snapshot(spec)
+    assert snapshot.unit_kind == "transient"
+    assert snapshot.persistent_installed is True
 
 
 def test_port_conflict_does_not_disable_stopping_an_active_unit():
@@ -95,6 +144,20 @@ def test_port_conflict_does_not_disable_stopping_an_active_unit():
     assert health["tone"] == "error"
     assert health["can_start"] is False
     assert health["can_stop"] is True
+
+
+def test_failed_state_does_not_start_while_port_or_process_is_present():
+    snapshot = UnitSnapshot(
+        "persistent", True, "loaded", "failed", "failed", None, 0, "0", "", {}
+    )
+    health = classify_health(
+        snapshot,
+        port_open=True,
+        port_owner_matches=True,
+        process_matches=True,
+        mcp_ok=False,
+    )
+    assert health["can_start"] is False
 
 
 def test_probe_runs_initialize_initialized_tools_list_and_delete(monkeypatch):

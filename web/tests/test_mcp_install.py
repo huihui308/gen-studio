@@ -112,6 +112,10 @@ def test_install_writes_unit_enables_and_waits_for_takeover(tmp_path, monkeypatc
 def test_control_whitelists_start_and_stop(monkeypatch):
     called = []
     monkeypatch.setattr(
+        "app.mcp_servers._collect_uncached",
+        lambda server_id: {"can_start": True, "can_stop": True, "health": {}},
+    )
+    monkeypatch.setattr(
         "app.mcp_servers._run",
         lambda args, timeout=5: called.append(args)
         or SimpleNamespace(returncode=0, stdout="", stderr=""),
@@ -126,13 +130,47 @@ def test_control_whitelists_start_and_stop(monkeypatch):
         control("math-to-manim", "restart")
 
 
-def test_takeover_stops_only_transient_unit_then_starts_persistent(monkeypatch):
+def test_control_rechecks_current_health_permission(monkeypatch):
+    called = []
+    monkeypatch.setattr(
+        "app.mcp_servers._collect_uncached",
+        lambda server_id: {
+            "can_start": False,
+            "can_stop": True,
+            "health": {"note": "端口冲突；仍可安全停止当前受管服务"},
+        },
+    )
+    monkeypatch.setattr(
+        "app.mcp_servers._run",
+        lambda args, timeout=5: called.append(args)
+        or SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+    with pytest.raises(RuntimeError, match="不能执行启动"):
+        control("math-to-manim", "start")
+    assert called == []
+
+
+def test_takeover_stops_only_transient_unit_then_starts_persistent(
+    monkeypatch, tmp_path
+):
     calls = []
+    spec = replace(
+        get_spec("math-to-manim"),
+        env_file=tmp_path / "mcp.env",
+        unit_dir=tmp_path / "systemd",
+    )
+    spec.unit_dir.mkdir()
+    (spec.unit_dir / spec.unit).write_text("[Unit]\n", encoding="utf-8")
+    monkeypatch.setattr("app.mcp_servers.get_spec", lambda server_id: spec)
     monkeypatch.setattr(
         "app.mcp_servers.unit_snapshot",
         lambda spec: UnitSnapshot(
             "transient", True, "loaded", "active", "running", "1", 0, "0", "", {}
         ),
+    )
+    monkeypatch.setattr(
+        "app.mcp_servers.ensure_env_file",
+        lambda spec, snapshot: {"configured": True, "missing": []},
     )
     monkeypatch.setattr(
         "app.mcp_servers._run",
@@ -150,6 +188,32 @@ def test_takeover_stops_only_transient_unit_then_starts_persistent(monkeypatch):
         ["systemctl", "--user", "daemon-reload"],
         ["systemctl", "--user", "start", "math-to-manim-mcp.service"],
     ]
+
+
+def test_takeover_refuses_before_persistent_unit_is_installed(
+    monkeypatch, tmp_path
+):
+    calls = []
+    spec = replace(
+        get_spec("math-to-manim"),
+        env_file=tmp_path / "mcp.env",
+        unit_dir=tmp_path / "systemd",
+    )
+    monkeypatch.setattr("app.mcp_servers.get_spec", lambda server_id: spec)
+    monkeypatch.setattr(
+        "app.mcp_servers.unit_snapshot",
+        lambda spec: UnitSnapshot(
+            "transient", False, "loaded", "active", "running", "1", 0, "0", "", {}
+        ),
+    )
+    monkeypatch.setattr(
+        "app.mcp_servers._run",
+        lambda args, timeout=5: calls.append(args)
+        or SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+    with pytest.raises(RuntimeError, match="尚未安装"):
+        takeover("math-to-manim")
+    assert calls == []
 
 
 def test_logs_read_only_the_last_requested_lines(monkeypatch):

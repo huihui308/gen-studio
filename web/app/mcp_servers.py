@@ -178,6 +178,9 @@ def unit_snapshot(spec: McpServerSpec) -> UnitSnapshot:
         unit_kind = "persistent"
     else:
         unit_kind = "none"
+    persistent_installed = (
+        unit_kind == "persistent" or (spec.unit_dir / spec.unit).is_file()
+    )
     raw_pid = values.get("MainPID", "")
     main_pid = raw_pid if raw_pid.isdigit() and int(raw_pid) > 0 else None
     try:
@@ -186,7 +189,7 @@ def unit_snapshot(spec: McpServerSpec) -> UnitSnapshot:
         restarts = 0
     return UnitSnapshot(
         unit_kind=unit_kind,
-        persistent_installed=unit_kind == "persistent",
+        persistent_installed=persistent_installed,
         load_state=values.get("LoadState", "not-found"),
         active_state=values.get("ActiveState", "inactive"),
         sub_state=values.get("SubState", ""),
@@ -235,6 +238,7 @@ def classify_health(
     )
     can_take_over = (
         snapshot.unit_kind == "transient"
+        and snapshot.persistent_installed
         and active
         and port_owner_matches
         and process_matches
@@ -249,7 +253,13 @@ def classify_health(
         and snapshot.sub_state != "failed"
     )
     can_install = not snapshot.persistent_installed and (
-        (not port_open and not process_matches) or can_take_over
+        (not port_open and not process_matches)
+        or (
+            snapshot.unit_kind == "transient"
+            and active
+            and port_owner_matches
+            and process_matches
+        )
     )
 
     if port_conflict:
@@ -351,7 +361,7 @@ def classify_health(
             tone="error",
             label="启动失败",
             note="查看 systemd 用户服务日志以确认失败原因",
-            can_start=snapshot.persistent_installed,
+            can_start=can_start,
             can_stop=False,
             can_install=not snapshot.persistent_installed,
             can_take_over=False,
@@ -809,6 +819,14 @@ def control(server_id: str, action: str) -> None:
         raise ValueError(f"未知 MCP server：{server_id}")
     if action not in {"start", "stop"}:
         raise ValueError("不支持的 MCP 服务操作")
+    status = _collect_uncached(server_id)
+    allowed = status.get(f"can_{action}")
+    if not allowed:
+        health = status.get("health")
+        note = health.get("note") if isinstance(health, dict) else None
+        label = "启动" if action == "start" else "停止"
+        suffix = f"：{note}" if note else ""
+        raise RuntimeError(f"当前状态不能执行{label}{suffix}")
     _systemctl(action, spec.unit)
     invalidate(server_id)
 
@@ -820,6 +838,11 @@ def takeover(server_id: str) -> None:
     snapshot = unit_snapshot(spec)
     if snapshot.unit_kind != "transient" or snapshot.active_state != "active":
         raise RuntimeError("当前服务不是运行中的临时 systemd unit，无法接管")
+    if not (spec.unit_dir / spec.unit).is_file():
+        raise RuntimeError("持久服务尚未安装，无法接管临时服务")
+    env = ensure_env_file(spec, snapshot)
+    if not env["configured"]:
+        raise RuntimeError("持久服务环境配置缺失，无法接管临时服务")
     _systemctl("stop", spec.unit)
     _systemctl("reset-failed", spec.unit)
     _systemctl("daemon-reload")

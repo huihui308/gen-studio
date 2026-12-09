@@ -74,6 +74,7 @@ from .status import StatusCollector
 from . import dshweb
 from . import dshupgrade
 from . import mcode
+from . import mcp_servers
 from . import opencode_service
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -423,6 +424,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             model["access_host"] = store.get(model_id)
         payload.update(_header_fields(payload))
         return payload
+
+    def mcp_context(server_id: str | None = None) -> dict:
+        selected_id = server_id or mcp_servers.MCP_ORDER[0]
+        selected_spec = mcp_servers.get_spec(selected_id)
+        if selected_spec is None:
+            raise ValueError(f"未知 MCP server：{selected_id}")
+        servers = [
+            mcp_servers.collect_server(item)
+            for item in mcp_servers.MCP_ORDER
+        ]
+        selected = next(
+            (item for item in servers if item["id"] == selected_id),
+            servers[0],
+        )
+        return {"servers": servers, "selected": selected}
+
+    def _mcp_redirect(
+        server_id: str,
+        *,
+        notice: str | None = None,
+        error: str | None = None,
+    ) -> RedirectResponse:
+        location = f"/mcp?server={quote(server_id, safe='')}"
+        if notice:
+            location += f"&notice={quote(notice)}"
+        if error:
+            location += f"&error={quote(error)}"
+        return RedirectResponse(location, status_code=303)
 
     # ----------------------------------------------------------------- pages
 
@@ -1009,6 +1038,117 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError as exc:
             return _redirect("/mcode", error=str(exc))
         return _redirect("/mcode", notice=f"开始添加 {job['path']}，完成后自动刷新")
+
+    @app.get("/mcp", response_class=HTMLResponse)
+    async def mcp_page(request: Request):
+        session = require_user(request)
+        requested = request.query_params.get("server") or mcp_servers.MCP_ORDER[0]
+        if mcp_servers.get_spec(requested) is None:
+            return _mcp_redirect(
+                mcp_servers.MCP_ORDER[0],
+                error=f"未知 MCP server：{requested}",
+            )
+        payload = await run_in_threadpool(mcp_context, requested)
+        response = render(
+            request,
+            "mcp.html",
+            session=session,
+            active="mcp",
+            payload=payload,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/mcp/state")
+    async def api_mcp_state(request: Request):
+        require_user(request)
+        payload = await run_in_threadpool(mcp_context)
+        response = JSONResponse(payload)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/mcp/{server_id}/logs")
+    async def api_mcp_logs(request: Request, server_id: str):
+        require_user(request)
+        if mcp_servers.get_spec(server_id) is None:
+            return JSONResponse({"detail": "未知 MCP server"}, status_code=404)
+        try:
+            lines = await run_in_threadpool(mcp_servers.read_logs, server_id, 80)
+        except (RuntimeError, ValueError) as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=503)
+        response = JSONResponse({"server_id": server_id, "lines": lines})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/mcp/{server_id}/action")
+    async def mcp_action(
+        request: Request,
+        server_id: str,
+        action: str = Form(""),
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _mcp_redirect(
+                server_id, error="会话校验失败，请刷新页面后重试"
+            )
+        if mcp_servers.get_spec(server_id) is None:
+            return _mcp_redirect(
+                mcp_servers.MCP_ORDER[0], error=f"未知 MCP server：{server_id}"
+            )
+        if action not in {"start", "stop"}:
+            return _mcp_redirect(server_id, error="不支持的 MCP 服务操作")
+        try:
+            await run_in_threadpool(mcp_servers.control, server_id, action)
+        except (RuntimeError, ValueError) as exc:
+            return _mcp_redirect(server_id, error=str(exc))
+        labels = {"start": "已启动", "stop": "已停止"}
+        return _mcp_redirect(server_id, notice=labels[action])
+
+    @app.post("/mcp/{server_id}/install")
+    async def mcp_install(
+        request: Request,
+        server_id: str,
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _mcp_redirect(
+                server_id, error="会话校验失败，请刷新页面后重试"
+            )
+        if mcp_servers.get_spec(server_id) is None:
+            return _mcp_redirect(
+                mcp_servers.MCP_ORDER[0], error=f"未知 MCP server：{server_id}"
+            )
+        try:
+            result = await run_in_threadpool(mcp_servers.install_unit, server_id)
+        except (RuntimeError, ValueError) as exc:
+            return _mcp_redirect(server_id, error=str(exc))
+        return _mcp_redirect(
+            server_id,
+            notice=str(result.get("notice") or "持久服务已安装"),
+        )
+
+    @app.post("/mcp/{server_id}/takeover")
+    async def mcp_takeover(
+        request: Request,
+        server_id: str,
+        csrf_token: str = Form(""),
+    ):
+        session = require_user(request)
+        if not csrf_ok(session, csrf_token):
+            return _mcp_redirect(
+                server_id, error="会话校验失败，请刷新页面后重试"
+            )
+        if mcp_servers.get_spec(server_id) is None:
+            return _mcp_redirect(
+                mcp_servers.MCP_ORDER[0], error=f"未知 MCP server: {server_id}"
+            )
+        try:
+            await run_in_threadpool(mcp_servers.takeover, server_id)
+        except (RuntimeError, ValueError) as exc:
+            return _mcp_redirect(server_id, error=str(exc))
+        return _mcp_redirect(server_id, notice="临时服务已由持久服务接管")
 
     @app.get("/opencode", response_class=HTMLResponse)
     async def opencode_page(request: Request):

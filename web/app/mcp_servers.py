@@ -794,13 +794,13 @@ def install_unit(server_id: str) -> dict[str, object]:
         raise RuntimeError(f"MCP 环境配置缺失：{missing}")
     _write_unit(spec)
     _systemctl("daemon-reload")
-    _systemctl("enable", spec.unit)
     invalidate(server_id)
     if snapshot.unit_kind == "transient" and snapshot.active_state == "active":
         return {
             "status": "takeover_required",
             "notice": "持久服务已安装，当前仍由临时服务运行；请执行显式接管",
         }
+    _systemctl("enable", spec.unit)
     if snapshot.active_state == "active":
         return {"status": "already_running", "notice": "服务已在运行"}
     if proc.port_open(spec.port, host=spec.host, timeout=0.6):
@@ -846,6 +846,7 @@ def takeover(server_id: str) -> None:
     _systemctl("stop", spec.unit)
     _systemctl("reset-failed", spec.unit)
     _systemctl("daemon-reload")
+    _systemctl("enable", spec.unit)
     _systemctl("start", spec.unit)
     invalidate(server_id)
     for _ in range(20):

@@ -236,5 +236,6 @@ def test_concurrent_collection_uses_one_probe(monkeypatch):
     for thread in threads:
         thread.join()
 
+    invalidate("math-to-manim")
     assert calls == 1
     assert len(results) == 2

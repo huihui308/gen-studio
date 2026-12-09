@@ -105,7 +105,6 @@ def test_install_writes_unit_enables_and_waits_for_takeover(tmp_path, monkeypatc
     assert result["status"] == "takeover_required"
     assert calls == [
         ["systemctl", "--user", "daemon-reload"],
-        ["systemctl", "--user", "enable", "math-to-manim-mcp.service"],
     ]
 
 
@@ -186,6 +185,7 @@ def test_takeover_stops_only_transient_unit_then_starts_persistent(
         ["systemctl", "--user", "stop", "math-to-manim-mcp.service"],
         ["systemctl", "--user", "reset-failed", "math-to-manim-mcp.service"],
         ["systemctl", "--user", "daemon-reload"],
+        ["systemctl", "--user", "enable", "math-to-manim-mcp.service"],
         ["systemctl", "--user", "start", "math-to-manim-mcp.service"],
     ]
 
